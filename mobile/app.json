@@ -27,7 +27,8 @@
         "googleMaps": {
           "apiKey": "AIzaSyBnoALeig5N1NnsBijm23oaATTfcNHqwXg"
         }
-      }
+      },
+      "googleServicesFile": "./google-services.json"
     },
     "androidStatusBar": {
       "backgroundColor": "#FFFFFF",
@@ -39,6 +40,8 @@
     },
     "plugins": [
       "expo-router",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
       [
         "expo-notifications",
         {

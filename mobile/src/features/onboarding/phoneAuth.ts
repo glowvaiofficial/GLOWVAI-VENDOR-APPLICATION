@@ -4,12 +4,15 @@
  * One person = one Firebase uid = one vendor id, on this app and on the GlowVai vendor website. The SMS is sent and
  * checked by the GlowVai server (POST /api/auth/otp/request and /verify on the shop host, which has per-IP, per-phone
  * and daily limits). A correct code returns a Firebase custom token for the phone's account, and the app signs in with
- * it (signInWithCustomToken, JS SDK: no native module). Nothing here logs or stores the number or the code.
+ * it (signInWithCustomToken, JS SDK). While the shop route is off, the code is sent by the native Firebase SDK and
+ * checked by the JS SDK (see nativePhoneSend.ts). Nothing here logs or stores the number or the code.
  */
 import {
   EmailAuthProvider,
   linkWithCredential,
+  PhoneAuthProvider,
   sendEmailVerification,
+  signInWithCredential,
   signInWithCustomToken,
   signInWithPhoneNumber,
   type ApplicationVerifier,
@@ -18,6 +21,7 @@ import {
 import { CLIENT_HEADERS, ENV } from '../../config/env';
 import { getFirebaseAuth } from '../../config/firebase';
 import { vendorFetch } from '../../services/vendorApi/http';
+import { nativeAuthModule, sendNativeCode } from './nativePhoneSend';
 import { PhoneAuthError, createOtpRouter } from './phoneOtpRouting';
 
 export { PhoneAuthError };
@@ -81,7 +85,7 @@ async function otpCall(path: 'request' | 'verify', body: Record<string, string>)
 /**
  * Firebase's signInWithPhoneNumber needs an app verifier; the React Native JS SDK has no reCAPTCHA, so this returns a
  * placeholder token. Firebase accepts it for the test numbers set in the Firebase console only; a real number is
- * refused (auth/invalid-app-credential) and shown as "not switched on yet".
+ * refused (auth/invalid-app-credential). Only used when the native Firebase module is not in the build.
  */
 function placeholderVerifier(): ApplicationVerifier & { _reset(): void } {
   return {
@@ -97,6 +101,8 @@ function placeholderVerifier(): ApplicationVerifier & { _reset(): void } {
 }
 
 let confirmation: { e164: string; result: ConfirmationResult } | null = null;
+// Real SMS: the native Firebase SDK sent the code; the JS SDK checks it so the app's session layer is the one signed in.
+let nativePending: { e164: string; verificationId: string } | null = null;
 
 const router = createOtpRouter({
   serverSend: async e164 => {
@@ -113,10 +119,23 @@ const router = createOtpRouter({
   },
   firebaseSend: async e164 => {
     confirmation = null;
+    nativePending = null;
+    const na = nativeAuthModule();
+    if (na) {
+      nativePending = { e164, verificationId: await sendNativeCode(na, e164) };
+      return;
+    }
+    // Last resort (no native module: Expo web, Expo Go): the JS SDK, which only accepts Firebase test numbers.
     const result = await signInWithPhoneNumber(getFirebaseAuth(), e164, placeholderVerifier());
     confirmation = { e164, result };
   },
   firebaseConfirm: async (e164, code) => {
+    if (nativePending && nativePending.e164 === e164) {
+      // A wrong code throws and keeps the verification id, so the person can type the code again.
+      const cred = await signInWithCredential(getFirebaseAuth(), PhoneAuthProvider.credential(nativePending.verificationId, code));
+      nativePending = null;
+      return cred.user.uid;
+    }
     if (!confirmation || confirmation.e164 !== e164) throw Object.assign(new Error('no code'), { code: 'auth/no-pending-code' });
     // A wrong code throws and keeps the confirmation, so the person can type the code again.
     const cred = await confirmation.result.confirm(code);

@@ -6,10 +6,21 @@
  * and daily limits). A correct code returns a Firebase custom token for the phone's account, and the app signs in with
  * it (signInWithCustomToken, JS SDK: no native module). Nothing here logs or stores the number or the code.
  */
-import { EmailAuthProvider, linkWithCredential, sendEmailVerification, signInWithCustomToken } from 'firebase/auth';
+import {
+  EmailAuthProvider,
+  linkWithCredential,
+  sendEmailVerification,
+  signInWithCustomToken,
+  signInWithPhoneNumber,
+  type ApplicationVerifier,
+  type ConfirmationResult,
+} from 'firebase/auth';
 import { CLIENT_HEADERS, ENV } from '../../config/env';
 import { getFirebaseAuth } from '../../config/firebase';
 import { vendorFetch } from '../../services/vendorApi/http';
+import { PhoneAuthError, createOtpRouter } from './phoneOtpRouting';
+
+export { PhoneAuthError };
 
 export const RESEND_SECONDS = 30;
 export const OTP_LENGTH = 6;
@@ -29,15 +40,6 @@ export const otpCodeOf = (input: string): string | null => {
   return /^\d{6}$/.test(d) ? d : null;
 };
 
-export class PhoneAuthError extends Error {
-  /** True when the code can no longer be checked and a new one must be requested. */
-  restart: boolean;
-  constructor(message: string, restart = false) {
-    super(message);
-    this.restart = restart;
-  }
-}
-
 const SERVER_COPY: Record<string, { text: string; restart?: boolean }> = {
   INVALID_PHONE: { text: "That phone number doesn't look right. Check it and try again." },
   INVALID_CODE: { text: 'Enter the 6-digit code from the SMS.' },
@@ -47,7 +49,7 @@ const SERVER_COPY: Record<string, { text: string; restart?: boolean }> = {
   TOO_MANY_REQUESTS: { text: 'Too many attempts. Wait a while, then try again.' },
   COOLDOWN: { text: 'Please wait a little before asking for another code.' },
   DAILY_LIMIT: { text: 'We cannot send codes right now. Try again later.' },
-  OTP_NOT_CONFIGURED: { text: 'Phone sign-in is not switched on yet. Use your email instead, or try again later.' },
+  OTP_NOT_CONFIGURED: { text: 'Phone sign-in is not switched on yet. Please try again later.' },
   SIGN_IN_FAILED: { text: 'We could not sign you in. Please try again.' },
 };
 const GENERIC = 'Something went wrong. Please try again.';
@@ -71,24 +73,66 @@ async function otpCall(path: 'request' | 'verify', body: Record<string, string>)
     data = {};
   }
   if (res.ok && data.ok === true) return data;
-  const copy = SERVER_COPY[typeof data.error === 'string' ? data.error : ''];
-  throw new PhoneAuthError(copy?.text ?? GENERIC, !!copy?.restart);
+  const errorCode = typeof data.error === 'string' ? data.error : '';
+  const copy = SERVER_COPY[errorCode];
+  throw new PhoneAuthError(copy?.text ?? GENERIC, !!copy?.restart, errorCode || undefined);
 }
 
-/** Sends the 6-digit code by SMS. */
+/**
+ * Firebase's signInWithPhoneNumber needs an app verifier; the React Native JS SDK has no reCAPTCHA, so this returns a
+ * placeholder token. Firebase accepts it for the test numbers set in the Firebase console only; a real number is
+ * refused (auth/invalid-app-credential) and shown as "not switched on yet".
+ */
+function placeholderVerifier(): ApplicationVerifier & { _reset(): void } {
+  return {
+    type: 'recaptcha',
+    verify: async () => {
+      const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      let token = '';
+      for (let i = 0; i < 50; i += 1) token += chars.charAt(Math.floor(Math.random() * chars.length));
+      return token;
+    },
+    _reset: () => undefined,
+  };
+}
+
+let confirmation: { e164: string; result: ConfirmationResult } | null = null;
+
+const router = createOtpRouter({
+  serverSend: async e164 => {
+    await otpCall('request', { phone: e164 });
+  },
+  serverVerify: async (e164, code) => {
+    const data = await otpCall('verify', { phone: e164, code });
+    try {
+      const cred = await signInWithCustomToken(getFirebaseAuth(), String(data.customToken));
+      return cred.user.uid;
+    } catch {
+      throw new PhoneAuthError(SERVER_COPY.SIGN_IN_FAILED.text);
+    }
+  },
+  firebaseSend: async e164 => {
+    confirmation = null;
+    const result = await signInWithPhoneNumber(getFirebaseAuth(), e164, placeholderVerifier());
+    confirmation = { e164, result };
+  },
+  firebaseConfirm: async (e164, code) => {
+    if (!confirmation || confirmation.e164 !== e164) throw Object.assign(new Error('no code'), { code: 'auth/no-pending-code' });
+    // A wrong code throws and keeps the confirmation, so the person can type the code again.
+    const cred = await confirmation.result.confirm(code);
+    confirmation = null;
+    return cred.user.uid;
+  },
+});
+
+/** Sends the 6-digit code by SMS (shop route first; Firebase's own phone sign-in while the shop route is not set up). */
 export async function sendPhoneCode(e164: string): Promise<void> {
-  await otpCall('request', { phone: e164 });
+  await router.send(e164);
 }
 
 /** Checks the code and signs the phone's account in. Returns the Firebase uid. */
 export async function signInWithPhoneCode(e164: string, code: string): Promise<string> {
-  const data = await otpCall('verify', { phone: e164, code });
-  try {
-    const cred = await signInWithCustomToken(getFirebaseAuth(), String(data.customToken));
-    return cred.user.uid;
-  } catch {
-    throw new PhoneAuthError(SERVER_COPY.SIGN_IN_FAILED.text);
-  }
+  return router.confirm(e164, code);
 }
 
 /**

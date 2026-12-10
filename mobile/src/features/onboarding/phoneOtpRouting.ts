@@ -1,0 +1,112 @@
+/**
+ * Which way a phone code travels. The shop route (POST /api/auth/otp/request and /verify) is tried first. While the
+ * server's SMS gateway is not set up it answers 503 OTP_NOT_CONFIGURED; the send then falls back to Firebase Auth's own
+ * phone sign-in (JS SDK, placeholder verifier: works for the test numbers in the Firebase console only). The path that
+ * sent a code is remembered in memory so the same path checks it. Pure logic with injected steps, so it is unit tested
+ * without React Native. Nothing here logs or stores a number or a code.
+ */
+
+export class PhoneAuthError extends Error {
+  /** True when the code can no longer be checked and a new one must be requested. */
+  restart: boolean;
+  /** The server's error code (for example OTP_NOT_CONFIGURED), when there is one. */
+  code?: string;
+  constructor(message: string, restart = false, code?: string) {
+    super(message);
+    this.restart = restart;
+    this.code = code;
+  }
+}
+
+export const NOT_SWITCHED_ON = 'Phone sign-in is not switched on yet. Please try again later.';
+const GENERIC = 'Something went wrong. Please try again.';
+const OFFLINE = "Can't reach GlowVai. Check your internet and try again.";
+
+/** Firebase error code from anything thrown ('' when none). */
+export function firebaseErrorCode(e: unknown): string {
+  const c = (e as { code?: unknown } | null)?.code;
+  return typeof c === 'string' ? c : '';
+}
+
+/** Plain-language copy for a Firebase phone-auth failure. */
+export function firebasePhoneError(e: unknown): PhoneAuthError {
+  switch (firebaseErrorCode(e)) {
+    case 'auth/invalid-app-credential':
+    case 'auth/captcha-check-failed':
+    case 'auth/operation-not-allowed':
+    case 'app/not-configured':
+      return new PhoneAuthError(NOT_SWITCHED_ON);
+    case 'auth/invalid-phone-number':
+    case 'auth/missing-phone-number':
+      return new PhoneAuthError("That phone number doesn't look right. Check it and try again.");
+    case 'auth/invalid-verification-code':
+    case 'auth/missing-verification-code':
+      return new PhoneAuthError('That code is wrong. Check the SMS and try again.');
+    case 'auth/code-expired':
+    case 'auth/session-expired':
+    case 'auth/no-pending-code':
+      return new PhoneAuthError('This code has expired. Request a new one.', true);
+    case 'auth/too-many-requests':
+    case 'auth/quota-exceeded':
+      return new PhoneAuthError('Too many attempts. Wait a while, then try again.');
+    case 'auth/network-request-failed':
+      return new PhoneAuthError(OFFLINE);
+    default:
+      return new PhoneAuthError(GENERIC);
+  }
+}
+
+export type OtpSteps = {
+  /** Shop route: send. Throws PhoneAuthError (code 'OTP_NOT_CONFIGURED' when the gateway is off). */
+  serverSend(e164: string): Promise<void>;
+  /** Shop route: check the code and sign in. Returns the uid. */
+  serverVerify(e164: string, code: string): Promise<string>;
+  /** Firebase JS fallback: send. Throws a Firebase error. */
+  firebaseSend(e164: string): Promise<void>;
+  /** Firebase JS fallback: check the code and sign in. Returns the uid. Throws a Firebase error. */
+  firebaseConfirm(e164: string, code: string): Promise<string>;
+};
+
+export function createOtpRouter(steps: OtpSteps) {
+  let sentVia: { e164: string; via: 'server' | 'firebase' } | null = null;
+
+  return {
+    async send(e164: string): Promise<void> {
+      try {
+        await steps.serverSend(e164);
+        sentVia = { e164, via: 'server' };
+        return;
+      } catch (e) {
+        if (!(e instanceof PhoneAuthError) || e.code !== 'OTP_NOT_CONFIGURED') throw e;
+      }
+      try {
+        await steps.firebaseSend(e164);
+        sentVia = { e164, via: 'firebase' };
+      } catch (e) {
+        sentVia = null;
+        throw e instanceof PhoneAuthError ? e : firebasePhoneError(e);
+      }
+    },
+
+    async confirm(e164: string, code: string): Promise<string> {
+      if (sentVia && sentVia.e164 === e164 && sentVia.via === 'firebase') {
+        try {
+          const uid = await steps.firebaseConfirm(e164, code);
+          sentVia = null;
+          return uid;
+        } catch (e) {
+          const err = e instanceof PhoneAuthError ? e : firebasePhoneError(e);
+          if (err.restart) sentVia = null;
+          throw err;
+        }
+      }
+      const uid = await steps.serverVerify(e164, code);
+      sentVia = null;
+      return uid;
+    },
+
+    reset() {
+      sentVia = null;
+    },
+  };
+}

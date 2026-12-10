@@ -12,7 +12,7 @@ export default function RecommendedSkusScreen() {
       title="Stock suggestions"
       heading="Suggestions are not available yet"
       icon="bulb-outline"
-      message="Suggestions on what to stock will come once GlowVai has enough real orders from stores near you. Until then, add products from the GlowVai catalogue."
+      message="Stock suggestions will appear once GlowVai has enough orders near you. For now, add products from the GlowVai catalogue."
     />
   );
 }

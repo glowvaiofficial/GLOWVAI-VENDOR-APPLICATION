@@ -14,6 +14,8 @@ import { soundService } from '../../services/sound';
 import { useNavBadge } from '../../components/MobileBottomNav';
 import { bucketOf, itemsSummary } from './model';
 import OfferSheet from './OfferSheet';
+import { markHandled, shouldShowOffer, type HandledOffers } from './offerGuard';
+import { loadHandledOffers, saveHandledOffers } from './handledOffers';
 
 /** The chime repeats this often, a few times, until the vendor answers or closes the sheet. */
 const CHIME_EVERY_MS = 12_000;
@@ -34,15 +36,29 @@ export function IncomingOfferHost() {
   useNavBadge('orders', badge);
 
   const [closed, setClosed] = useState<Record<string, true>>({});
+  // Orders this device already accepted or declined (kept 24 hours, also across restarts).
+  const [handled, setHandled] = useState<HandledOffers | null>(null);
+  const handledRef = useRef<HandledOffers>({});
+  useEffect(() => {
+    void loadHandledOffers().then(h => {
+      handledRef.current = { ...h, ...handledRef.current };
+      setHandled(handledRef.current);
+    });
+  }, []);
+  const handle = (orderId: string) => {
+    handledRef.current = markHandled(handledRef.current, orderId);
+    setHandled(handledRef.current);
+    void saveHandledOffers(handledRef.current);
+  };
   const [active, setActive] = useState<Order | null>(null);
   const seen = useRef<Set<string>>(new Set());
   const answered = useRef<string | null>(null);
 
   const waiting = useMemo(
     () => orders
-      .filter(o => bucketOf(o) === 'offers' && !closed[o.orderId])
+      .filter(o => handled !== null && bucketOf(o) === 'offers' && !closed[o.orderId] && shouldShowOffer(o, handled))
       .sort((a, b) => a.placedAt - b.placedAt),
-    [orders, closed],
+    [orders, closed, handled],
   );
 
   // Open the oldest waiting offer when nothing is showing.
@@ -52,6 +68,18 @@ export function IncomingOfferHost() {
 
   const activeId = active?.orderId;
   const live = activeId ? orders.find(o => o.orderId === activeId) : undefined;
+
+  // Accepted here: close the sheet for good, never reopen it.
+  useEffect(() => {
+    if (!activeId) return;
+    const accepted = !!live && !live.isOffer && !live.cancelled;
+    if (accepted) {
+      handle(activeId);
+      setClosed(c => ({ ...c, [activeId]: true }));
+      setActive(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, live]);
   const outcome: 'gone' | 'cancelled' | undefined = !activeId
     ? undefined
     : !live
@@ -95,6 +123,10 @@ export function IncomingOfferHost() {
       serverOutcome={outcome}
       onInteract={() => {
         answered.current = active.orderId;
+      }}
+      onDeclined={() => {
+        handle(active.orderId);
+        close();
       }}
       onReview={order => {
         close();

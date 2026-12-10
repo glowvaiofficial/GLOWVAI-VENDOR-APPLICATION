@@ -12,7 +12,7 @@ export default function PromotionsScreen() {
       title="Promotions"
       heading="Promotions are not available yet"
       icon="pricetags-outline"
-      message="Running discounts on your products will come in a later update. Until then, no discounts are applied to your products from this app. You can set your own price, up to the MRP, in Inventory."
+      message="Discounts are coming in a later update. For now you can set your own price, up to the MRP, in Inventory."
     />
   );
 }

@@ -14,7 +14,7 @@ import {
 test('the permission copy is exactly the approved wording', () => {
   assert.equal(
     PUSH_PERMISSION_COPY,
-    "GlowVai sends order updates and delivery alerts. You can change this anytime in your phone's Settings.",
+    "GlowVai sends order updates and delivery alerts. You can turn them off anytime in your phone's Settings, under the app's notifications.",
   );
 });
 

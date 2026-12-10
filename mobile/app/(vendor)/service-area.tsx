@@ -5,7 +5,7 @@
  */
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import ScreenShell from '../../src/components/ScreenShell';
 import { Badge, Button, Card, ErrorState, Input, SectionTitle, SkeletonCards, Toast, useToast } from '../../src/ui';
 import { LOCKED_COPY, isLocked, parsePincodes, pincodeError } from '../../src/features/profile/storeSettings';
@@ -25,6 +25,15 @@ export default function ServiceAreaScreen() {
   const [seeded, setSeeded] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pulling, setPulling] = useState(false);
+  const onPull = async () => {
+    setPulling(true);
+    try {
+      await refresh();
+    } finally {
+      setPulling(false);
+    }
+  };
 
   useEffect(() => {
     if (app && !seeded) {
@@ -60,12 +69,18 @@ export default function ServiceAreaScreen() {
     <ScreenShell
       header={{ title: 'Delivery pincodes', subtitle: 'Where your store delivers', showBack: true }}
       keyboardAvoiding
-      onRefresh={refresh}
-      refreshing={loading}
+      onRefresh={onPull}
+      refreshing={pulling}
       contentContainerStyle={s.content}
     >
       <View style={s.body}>
-        {!me && loading ? <SkeletonCards count={2} /> : null}
+        {!me && loading ? (
+          <View style={s.loadingRow} accessibilityRole="progressbar" accessibilityLabel="Loading your store">
+            <ActivityIndicator color={Colors.primary} />
+            <Text style={s.loadingText}>Loading your store...</Text>
+          </View>
+        ) : null}
+        {!me && loading ? <SkeletonCards count={1} /> : null}
         {!me && error ? <ErrorState message={error} onRetry={refresh} title="Could not load your store" /> : null}
         {app ? (
           locked ? (
@@ -112,6 +127,8 @@ const s = StyleSheet.create({
   content: { paddingBottom: Spacing.xl },
   body: { padding: Layout.gutter, gap: Layout.gap, width: '100%', maxWidth: 720, alignSelf: 'center' },
   gap: { gap: Layout.gap },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.md },
+  loadingText: { ...TypeScale.body, color: Colors.textSecondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   title: { ...TypeScale.title, color: Colors.textPrimary },
 });

@@ -11,7 +11,7 @@ export default function MultiStoreScreen() {
       title="Stores"
       heading="Managing several stores is not available yet"
       icon="storefront-outline"
-      message="Each GlowVai sign-in runs one store for now. If you run another store, it needs its own application. Managing several stores from one account will come later."
+      message="Each sign-in runs one store for now. Another store needs its own application."
       action={{ label: 'Go to Home', route: '/(vendor)/home' }}
     />
   );

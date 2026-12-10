@@ -32,13 +32,13 @@ export default function ComingLater({
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(vendor)/home'));
   useDocumentTitle(title);
   return (
-    <ScreenShell header={{ title, showBack: true }} scroll={false} backgroundColor={Colors.surface}>
+    <ScreenShell header={{ title, showBack: true }} backgroundColor={Colors.surface}>
       <View style={s.wrap}>
         <View style={[cardStyle, s.card]}>
           <View style={s.icon}>
             <Ionicons name={icon} size={26} color={Colors.primary} />
           </View>
-          <Text accessibilityRole="header" style={s.heading}>Not available yet</Text>
+          <Text accessibilityRole="header" style={s.heading}>Coming soon</Text>
           <Text style={s.body}>{message}</Text>
           <Button label="Back" icon="arrow-back" onPress={goBack} style={s.btn} />
           {action && action.route !== '/(vendor)/home' ? (
@@ -51,11 +51,11 @@ export default function ComingLater({
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, padding: S.lg, justifyContent: 'center', alignItems: 'center' },
-  card: { padding: S.xl, alignItems: 'center', width: '100%', maxWidth: 480 },
-  icon: { width: 56, height: 56, borderRadius: 16, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: S.md },
+  wrap: { padding: S.lg, alignItems: 'center' },
+  card: { padding: S.lg, alignItems: 'center', width: '100%', maxWidth: 480 },
+  icon: { width: 56, height: 56, borderRadius: 16, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
   heading: { ...TypeScale.title, color: Colors.textPrimary, marginBottom: S.xs },
   body: { ...TypeScale.body, color: Colors.textSecondary, textAlign: 'center' },
-  btn: { marginTop: S.lg, alignSelf: 'stretch' },
+  btn: { marginTop: S.md, alignSelf: 'stretch' },
   btn2: { marginTop: S.sm, alignSelf: 'stretch' },
 });

@@ -9,7 +9,8 @@ import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import ScreenShell from '../../src/components/ScreenShell';
-import { Card, ErrorCard, LinkRow, LoadingCard, Note, SectionLabel, StateCard, kit, page } from '../../src/features/money/ui';
+import LoadFailure from '../../src/features/money/LoadFailure';
+import { Card, LinkRow, LoadingCard, Note, SectionLabel, StateCard, kit, page } from '../../src/features/money/ui';
 import { formatINR } from '../../src/features/orders';
 import { analyticsApi, type Analytics } from '../../src/services/vendorApi/analytics';
 import { friendlyError, isNotAvailableError } from '../../src/services/vendorApi/http';
@@ -77,7 +78,7 @@ export default function EarningsScreen() {
           {error && !data && unavailable ? (
             <StateCard icon="time-outline" title={error} body="Order value is not live yet. No amount is shown." />
           ) : error && !data ? (
-            <ErrorCard message={error} onRetry={() => void load()} title="Could not load order value" />
+            <LoadFailure subject="your order value" message={error} onRetry={() => void load()} />
           ) : !data ? (
             <LoadingCard label="Loading order value" />
           ) : data.orderValue.orderCount === 0 ? (
@@ -148,7 +149,7 @@ function BucketCard({
   loaded: boolean;
   onRetry: () => void;
 }) {
-  if (!loaded && error) return <ErrorCard message={error} onRetry={onRetry} title="Could not load earnings" />;
+  if (!loaded && error) return <LoadFailure subject="your earnings" message={error} onRetry={onRetry} />;
   if (!loaded) return <LoadingCard label="Loading earnings" />;
   if (!buckets?.length) {
     return <StateCard icon="receipt-outline" title="No delivered orders in this period" body="Earnings show here once orders are delivered." />;

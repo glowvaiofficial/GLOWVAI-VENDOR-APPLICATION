@@ -5,6 +5,8 @@
  * Orders come from the shared list kept current by src/features/orders/sync.ts.
  * File: mobile/app/(vendor)/orders.tsx
  */
+import { useConnectionStatus } from '../../src/services/connection';
+import { loadFailureCopy } from '../../src/services/failureCopy';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -43,6 +45,7 @@ function inRange(ts: number, range: DateKey, now: number) {
 
 export default function OrdersScreen() {
   const router = useRouter();
+  const conn = useConnectionStatus();
   const params = useLocalSearchParams<{ tab?: string }>();
   useOrdersDemand();
   const feed = useOrdersSync();
@@ -101,7 +104,7 @@ export default function OrdersScreen() {
 
   const empty = () => {
     if (!feed.hasLoaded && feed.state === 'error') {
-      return <StateView kind="error" title="We could not load your orders" message={feed.error || undefined} actionLabel="Retry" onAction={feed.retry} />;
+      return <StateView kind="empty" icon="cloud-offline-outline" title={loadFailureCopy(conn, 'your orders', false).title} message={loadFailureCopy(conn, 'your orders', false, feed.error || undefined).body} actionLabel="Retry" onAction={feed.retry} />;
     }
     if (!feed.hasLoaded) return <SkeletonCards count={3} />;
     if (q) {

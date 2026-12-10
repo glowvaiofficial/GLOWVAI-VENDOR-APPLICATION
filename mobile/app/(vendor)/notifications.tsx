@@ -4,6 +4,8 @@
  * Order-update push is turned on only when the vendor taps the card. Until then the screen says so.
  * File: mobile/app/(vendor)/notifications.tsx
  */
+import { useConnectionStatus } from '../../src/services/connection';
+import { loadFailureCopy } from '../../src/services/failureCopy';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -71,6 +73,7 @@ const TONE: Record<AlertRow['tone'], { fg: string; bg: string }> = {
 
 export default function AlertsScreen() {
   const router = useRouter();
+  const conn = useConnectionStatus();
   useOrdersDemand();
   const sync = useOrdersSync();
   const [refreshing, setRefreshing] = useState(false);
@@ -94,7 +97,7 @@ export default function AlertsScreen() {
 
   return (
     <ScreenShell
-      header={{ title: 'Alerts', showBack: true }}
+      header={{ title: 'Notifications', showBack: true }}
       backgroundColor={Colors.surface}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
     >
@@ -112,7 +115,7 @@ export default function AlertsScreen() {
         </Card>
         <SyncNotice />
         {!sync.hasLoaded && sync.state === 'error' ? (
-          <StateCard icon="cloud-offline-outline" tone="danger" title="Could not load your orders" body={sync.error || undefined} action={{ label: 'Retry', onPress: () => void sync.retry() }} />
+          <StateCard icon="cloud-offline-outline" tone="danger" title={loadFailureCopy(conn, 'your orders', false).title} body={loadFailureCopy(conn, 'your orders', false, sync.error || undefined).body} action={{ label: 'Retry', onPress: () => void sync.retry() }} />
         ) : !sync.hasLoaded ? (
           <LoadingCard label="Loading alerts" />
         ) : alerts.length === 0 ? (

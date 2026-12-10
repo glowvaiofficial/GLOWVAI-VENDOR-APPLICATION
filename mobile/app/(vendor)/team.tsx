@@ -11,7 +11,7 @@ export default function TeamScreen() {
       title="Team"
       heading="Staff accounts are not available yet"
       icon="people-outline"
-      message="Each store has one GlowVai sign-in for now. Adding staff with their own sign-in will come later. Do not share your password; contact GlowVai support if someone else needs access."
+      message="Each store has one GlowVai sign-in for now. If someone else needs access, contact GlowVai support."
       action={{ label: 'Go to Home', route: '/(vendor)/home' }}
     />
   );

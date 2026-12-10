@@ -22,9 +22,11 @@ export interface OfferCardProps {
   onInteract?: () => void;
   onReview?: (order: Order) => void;
   onClose?: () => void;
+  /** Called after the server confirmed a decline (defaults to onClose). */
+  onDeclined?: () => void;
 }
 
-export default function OfferCard({ order, serverOutcome, onInteract, onReview, onClose }: OfferCardProps) {
+export default function OfferCard({ order, serverOutcome, onInteract, onReview, onClose, onDeclined }: OfferCardProps) {
   const area = customerAreaLine(order);
   const units = order.itemCount || order.items.reduce((n, i) => n + i.quantity, 0);
   return (
@@ -56,7 +58,7 @@ export default function OfferCard({ order, serverOutcome, onInteract, onReview, 
         </>
       ) : (
         <>
-          <OfferActions order={order} onInteract={onInteract} onDeclined={onClose} onNavigate={onClose} />
+          <OfferActions order={order} onInteract={onInteract} onDeclined={onDeclined ?? onClose} onNavigate={onClose} />
           {onReview ? <Button label="Review details" variant="ghost" compact onPress={() => onReview(order)} /> : null}
         </>
       )}

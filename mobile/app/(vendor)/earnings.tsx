@@ -104,10 +104,10 @@ export default function EarningsScreen() {
             </View>
           )}
 
-          <SectionLabel>Earnings by day (last 14 days)</SectionLabel>
+          <SectionLabel>Order value by day (last 14 days)</SectionLabel>
           <BucketCard buckets={buckets?.daily} kind="daily" error={bucketError} loaded={!!buckets} onRetry={() => void loadBuckets()} />
 
-          <SectionLabel>Earnings by week (last 8 weeks)</SectionLabel>
+          <SectionLabel>Order value by week (last 8 weeks)</SectionLabel>
           <BucketCard buckets={buckets?.weekly} kind="weekly" error={bucketError} loaded={!!buckets} onRetry={() => void loadBuckets()} />
 
           <SectionLabel>Your orders</SectionLabel>

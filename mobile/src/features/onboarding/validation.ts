@@ -40,6 +40,14 @@ export function normalizeIndianMobile(v: string): string {
   return d.slice(0, 10);
 }
 
+/** Contact mobile for the form: the draft's own number, else the signed-in phone (digits only, no +91). */
+export function contactPrefill(draftContact: string | undefined | null, signInPhone: string | undefined | null): string {
+  const own = normalizeIndianMobile(draftContact || '');
+  if (own) return own;
+  const fromPhone = normalizeIndianMobile(signInPhone || '');
+  return fromPhone.length === 10 ? fromPhone : '';
+}
+
 /** "9876543210" -> "98765 43210" */
 export const formatMobile = (d: string) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d);
 

@@ -223,7 +223,7 @@ export default function StepD() {
         <SummaryRow label="Store name" value={a.storeName} />
         <SummaryRow label="Owner" value={a.ownerName} />
         <SummaryRow label="Contact mobile" value={a.contactNumber ? `+91 ${formatMobile(a.contactNumber)}` : ''} />
-        <SummaryRow label="Account email" value={gate.user.email || gate.me.account.email} />
+        {gate.user.email || gate.me.account.email ? <SummaryRow label="Account email" value={gate.user.email || gate.me.account.email} /> : null}
         <SummaryRow label="Address" value={[streetLine(a), a.city, a.state, a.pincode].filter(Boolean).join(', ')} />
         <SummaryRow label="Delivers to" value={pins.length ? `${pins.length} pincode${pins.length === 1 ? '' : 's'}: ${pins.join(', ')}` : ''} />
         <SummaryRow

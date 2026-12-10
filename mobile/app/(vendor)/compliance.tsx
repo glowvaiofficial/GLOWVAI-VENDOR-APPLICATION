@@ -6,12 +6,13 @@
  * POST /api/vendor/documents; the team's requests show as "upload again".
  */
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import ScreenShell from '../../src/components/ScreenShell';
 import { Button, Card, ErrorCard, InfoRow, LoadingCard, Note, Pill, SectionLabel, page } from '../../src/features/money/ui';
 import DocumentsPanel from '../../src/features/onboarding/DocumentsPanel';
 import { changeRequestRoute, stateView } from '../../src/features/profile/account';
+import { documentsComplete, verificationView } from '../../src/features/profile/polishRules';
 import { useVendorMe } from '../../src/services/vendorApi/account';
 import { Colors, Spacing } from '../../src/theme/tokens';
 import { FontFamily, TypeScale } from '../../src/theme/typography';
@@ -26,7 +27,8 @@ export default function VerificationScreen() {
   const router = useRouter();
   const { me, loading, error, refresh } = useVendorMe();
   const app = me?.vendor.application ?? null;
-  const v = me ? stateView(me.vendor.state) : null;
+  const [docsOk, setDocsOk] = useState<boolean | null>(null);
+  const v = me ? verificationView(stateView(me.vendor.state), me.vendor.state, docsOk) : null;
   const docs = me?.vendor.requestedDocuments ?? [];
   const reason = (me?.vendor.reason || '').trim();
 
@@ -63,7 +65,7 @@ export default function VerificationScreen() {
                   ))}
                 </>
               ) : null}
-              <DocumentsPanel requested={docs} disabled={me.vendor.state === 'SUSPENDED'} onChanged={refresh} />
+              <DocumentsPanel requested={docs} disabled={me.vendor.state === 'SUSPENDED'} onChanged={refresh} onRows={rows => setDocsOk(documentsComplete(rows))} />
             </Card>
 
             <SectionLabel>Details on file</SectionLabel>

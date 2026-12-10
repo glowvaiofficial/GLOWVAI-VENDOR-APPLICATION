@@ -5,7 +5,7 @@
  * goes through a support ticket ("Request a change"), never a silent edit.
  */
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import ScreenShell from '../../src/components/ScreenShell';
 import { Button, Card, ErrorCard, InfoRow, LinkRow, LoadingCard, Note, Pill, SectionLabel, page } from '../../src/features/money/ui';
@@ -18,7 +18,10 @@ import {
   hoursText,
   stateView,
 } from '../../src/features/profile/account';
+import { documentsComplete, pinMismatch, verificationView } from '../../src/features/profile/polishRules';
 import { formatCoordinates, validCoordinates } from '../../src/features/profile/storeSettings';
+import { documentRows } from '../../src/services/vendorApi/vendorGapRules';
+import { portalApi } from '../../src/services/vendorApi/portal';
 import { useVendorMe } from '../../src/services/vendorApi/account';
 import { signOutVendor } from '../../src/services/session';
 import { Colors, Spacing } from '../../src/theme/tokens';
@@ -49,8 +52,22 @@ export default function ProfileScreen() {
     router.replace('/(auth)/login');
   };
 
+  const [docsOk, setDocsOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    portalApi
+      .documents()
+      .then(res => live && setDocsOk(documentsComplete(documentRows(res.documents, res.requested))))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const app = me?.vendor.application ?? null;
   const v = me ? stateView(me.vendor.state) : null;
+  const verification = me ? verificationView(stateView(me.vendor.state), me.vendor.state, docsOk) : null;
+  const pinOff = !!app && validCoordinates(app.coordinates) && pinMismatch(app.city, app.coordinates);
   const initial = (app?.storeName || app?.ownerName || 'G').trim().charAt(0).toUpperCase();
   const pins = app?.servicePincodes ?? [];
 
@@ -89,7 +106,7 @@ export default function ProfileScreen() {
             <SectionLabel>Store</SectionLabel>
             <Card padded={false}>
               <InfoRow label="Contact mobile" value={formatContact(app?.contactNumber) || NOT_ADDED} muted={!app?.contactNumber} />
-              <InfoRow label="Account email" value={me.account.email || app?.email || NOT_ADDED} />
+              {me.account.email || app?.email ? <InfoRow label="Account email" value={me.account.email || app?.email || ''} /> : null}
               <InfoRow label="Sign-in phone" value={me.account.phone || NOT_ADDED} />
               <InfoRow label="Categories" value={categoriesText(app?.categories) || NOT_ADDED} muted={!app?.categories?.length} />
               <LinkRow label="Opening hours" icon="time-outline" detail={hoursText(app?.operatingHours) || NOT_ADDED} onPress={() => router.push('/(vendor)/opening-hours')} last />
@@ -101,7 +118,7 @@ export default function ProfileScreen() {
               <LinkRow
                 label="Set my store location"
                 icon="locate-outline"
-                detail={validCoordinates(app?.coordinates) ? formatCoordinates(app!.coordinates!) : 'Not set yet'}
+                detail={pinOff ? 'Location needs updating. Tap to re-pin' : validCoordinates(app?.coordinates) ? formatCoordinates(app!.coordinates!) : 'Not set yet'}
                 onPress={() => router.push('/(vendor)/store-location')}
               />
               <LinkRow
@@ -118,7 +135,7 @@ export default function ProfileScreen() {
               <InfoRow label="PAN" value={app?.panLast4 ? `Ending in ${app.panLast4}` : NOT_ADDED} mono={!!app?.panLast4} muted={!app?.panLast4} />
               <InfoRow label="GSTIN" value={app?.gstNumber || 'Not GST-registered'} mono={!!app?.gstNumber} muted={!app?.gstNumber} />
               <InfoRow label="Registration number" value={app?.businessRegistrationNumber || NOT_ADDED} muted={!app?.businessRegistrationNumber} />
-              <LinkRow label="Verification" icon="shield-checkmark-outline" detail={v.label} onPress={() => router.push('/(vendor)/compliance')} last />
+              <LinkRow label="Verification" icon="shield-checkmark-outline" detail={verification?.label ?? v.label} onPress={() => router.push('/(vendor)/compliance')} last />
             </Card>
 
             <Card style={{ gap: Spacing.md }}>

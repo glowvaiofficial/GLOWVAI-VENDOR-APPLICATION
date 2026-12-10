@@ -131,7 +131,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
               setError('');
             }}
             error={fieldError}
-            helper="We send a 6-digit code by SMS."
+            helper={mode === 'signin' ? undefined : 'We send a 6-digit code by SMS.'}
             keyboardType="phone-pad"
             autoComplete="tel"
             textContentType="telephoneNumber"

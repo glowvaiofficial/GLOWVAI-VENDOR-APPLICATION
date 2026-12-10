@@ -24,6 +24,7 @@ import {
   type StyleProp,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { headerTopInset } from '../../theme/safeArea';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Wordmark, { GlowRing } from '../../components/Wordmark';
 import { Colors, BorderRadii, Shadows } from '../../theme/tokens';
@@ -78,8 +79,8 @@ export function SellerHeader({
   const blue = tone === 'blue';
   const insets = useSafeAreaInsets();
   const { isPhone } = useLayout();
-  // Some Android windows report no top inset; fall back to the status bar height so the header never sits under the clock.
-  const top = Platform.OS === 'android' ? 0 : insets.top;
+  // The reported top inset on every platform: the header never sits under the clock, and no blank band when the window starts below it.
+  const top = headerTopInset(insets.top);
   return (
     <View style={[h.bar, blue && h.barBlue, { paddingTop: top }]}>
       <View style={[h.inner, { maxWidth: maxWidth + (isPhone ? S.lg : S.xl) * 2, paddingHorizontal: isPhone ? S.sm : S.lg }]}>

@@ -6,9 +6,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Banner, Button, LinkButton, TextField, SellerColors as C, S } from './kit';
 import {
-  OTP_LENGTH, PhoneAuthError, RESEND_SECONDS, indianE164, linkPhoneWithCode, maskedPhone, otpCodeOf, resendWaitLeft, sendPhoneCode, signInWithPhoneCode,
+  OTP_LENGTH, PhoneAuthError, RESEND_SECONDS, hasPendingCode, indianE164, linkPhoneWithCode, maskedPhone, otpCodeOf, resendWaitLeft, sendPhoneCode, signInWithPhoneCode,
 } from './phoneAuth';
-import { alreadySentNotice } from './otpGuard';
+import { alreadySentNotice, throttleCopy } from './otpGuard';
 
 export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 'link'; onDone: () => void; submitLabel: string }) {
   const [phone, setPhone] = useState('');
@@ -35,10 +35,13 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     setNotice('');
     try {
       const outcome = await sendPhoneCode(number, { resend });
+      if (outcome === 'already-sent' && !hasPendingCode(number)) throw new PhoneAuthError(throttleCopy());
       setE164(number);
       setWait(outcome === 'sent' ? RESEND_SECONDS : resendWaitLeft(number));
       if (outcome === 'already-sent') setNotice(alreadySentNotice(maskedPhone(number)));
     } catch (e) {
+      // A failed send never opens the code step: keep the typed number and show the banner (a throttle included).
+      if (!resend) setE164(null);
       setError(e instanceof PhoneAuthError ? e.message : 'We could not send the code. Try again.');
     } finally {
       sending.current = false;

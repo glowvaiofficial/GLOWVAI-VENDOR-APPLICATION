@@ -20,7 +20,8 @@ import useVendorStore from '../../src/store/useVendorStore';
 import { useLayout, useDocumentTitle } from '../../src/features/onboarding/kit';
 import { CATALOG_CATEGORIES, catalogTitle, matchesCatalogSearch } from '../../src/features/catalog/catalogSource';
 import { useCatalogue } from '../../src/features/catalog/hooks';
-import { LOW_STOCK_LEVEL, saveInventory, useInventory } from '../../src/features/catalog/inventory';
+import ErrorBoundary from '../../src/components/ErrorBoundary';
+import { LOW_STOCK_LEVEL, loadInventory, saveInventory, useInventory } from '../../src/features/catalog/inventory';
 import { STATE_LABEL, STATE_TONE, buildRows, formatRupees, type ProductRow } from '../../src/features/catalog/stock';
 import {
   Chip,
@@ -41,7 +42,37 @@ import StockSheet from '../../src/features/catalog/StockSheet';
 type ViewKey = 'store' | 'low' | 'paused' | 'not_stocked' | 'all';
 const VIEWS: ViewKey[] = ['store', 'low', 'paused', 'not_stocked', 'all'];
 
-export default function InventoryScreen() {
+export default function InventoryScreenSafe() {
+  // A render crash shows a friendly card instead of closing the app; "Try again" also reloads the data.
+  return (
+    <ErrorBoundary
+      screen="Inventory"
+      fallback={reset => (
+        <ScreenShell header={{ title: 'Inventory' }} backgroundColor={Colors.surface}>
+          <View style={{ padding: S.lg }}>
+            <EmptyState
+              tone="danger"
+              icon="cloud-offline-outline"
+              title="Couldn't load inventory"
+              message="Your stock is safe. Try again, and if it keeps happening, restart the app."
+              action={{
+                label: 'Try again',
+                onPress: () => {
+                  void loadInventory(true);
+                  reset();
+                },
+              }}
+            />
+          </View>
+        </ScreenShell>
+      )}
+    >
+      <InventoryScreen />
+    </ErrorBoundary>
+  );
+}
+
+function InventoryScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string }>();
   const { isPhone } = useLayout();
@@ -441,7 +472,7 @@ function VariantRows({
             style={({ pressed }) => [s.variantRow, pressed && { backgroundColor: Colors.surface }]}
           >
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.variantLabel} numberOfLines={1}>{v.label}</Text>
+              <Text style={s.variantLabel} numberOfLines={2}>{v.label}</Text>
               <Text style={s.meta}>
                 {formatRupees(v.price)}
                 {!v.isAvailable ? ' · not on sale at GlowVai' : ''}

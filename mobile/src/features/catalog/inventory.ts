@@ -70,8 +70,8 @@ export function useInventory() {
   return { inventory, status, reload };
 }
 
-/** Low stock: 3 or fewer units on the shelf. */
-export const LOW_STOCK_LEVEL = 3;
+import { LOW_STOCK_LEVEL } from './stock';
+export { LOW_STOCK_LEVEL };
 
 export function isLowStock(r: InventoryRecord | undefined): boolean {
   return !!r && r.stock <= LOW_STOCK_LEVEL;

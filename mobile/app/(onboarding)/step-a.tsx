@@ -43,6 +43,7 @@ import {
   from24h,
   maskTime,
   normalizeIndianMobile,
+  contactPrefill,
   to24h,
   validatePincode,
   INDIAN_STATES,
@@ -104,6 +105,7 @@ export default function StepA() {
 
   const ready = gate.status === 'ready';
   const application = ready ? gate.me.vendor.application : null;
+  const signInPhone = ready ? gate.me.account.phone || gate.user.phoneNumber || '' : '';
 
   useEffect(() => {
     if (!ready || loaded) return;
@@ -119,7 +121,7 @@ export default function StepA() {
       if (d) {
         setStoreName(d.storeName || '');
         setOwnerName(d.ownerName || '');
-        setContact(normalizeIndianMobile(d.contactNumber || ''));
+        setContact(contactPrefill(d.contactNumber, signInPhone));
         setAddress(d.address || '');
         setLocality(d.locality || '');
         setCity(d.city || '');
@@ -141,6 +143,7 @@ export default function StepA() {
           setLongitude(d.longitude);
         }
       }
+      else if (signInPhone) setContact(contactPrefill('', signInPhone));
       setRestored(from);
       setLoaded(true);
     })();
@@ -243,7 +246,7 @@ export default function StepA() {
   }
 
   const pinned = latitude != null && longitude != null;
-  const accountEmail = gate.user.email || gate.me.account.email;
+  const accountEmail = gate.user.email || gate.me.account.email || '';
 
   return (
     <SellerFrame
@@ -311,6 +314,7 @@ export default function StepA() {
           maxLength={11}
           testID="contact-number"
         />
+        {accountEmail ? (
         <View style={st.emailRow}>
           <Ionicons name="mail-outline" size={18} color={C.textSecondary} style={{ marginTop: 1 }} />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -320,6 +324,7 @@ export default function StepA() {
             </Text>
           </View>
         </View>
+        ) : null}
       </Section>
 
       <Section title="Address" description="Where our delivery partners pick up orders.">

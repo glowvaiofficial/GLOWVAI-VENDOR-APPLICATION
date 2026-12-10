@@ -44,6 +44,7 @@ export default function DocumentsPanel({
   requested,
   disabled,
   onChanged,
+  onRows,
 }: {
   /** Document names the team asked for (from /me), shown as "Upload again". */
   requested?: string[];
@@ -51,6 +52,8 @@ export default function DocumentsPanel({
   disabled?: boolean;
   /** Called after an upload so the caller can refresh the store status. */
   onChanged?: () => void;
+  /** Reports the rows whenever they change, so the status above can agree with them. */
+  onRows?: (rows: DocumentRow[]) => void;
 }) {
   const [docs, setDocs] = useState<DocumentSummary[] | null>(null);
   const [asked, setAsked] = useState<string[]>(requested ?? []);
@@ -115,6 +118,10 @@ export default function DocumentsPanel({
 
   const rows = documentRows(docs ?? [], asked);
   const anyAsked = rows.some(r => r.requested);
+  useEffect(() => {
+    if (docs) onRows?.(rows);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs, asked]);
 
   return (
     <View style={{ gap: S.sm }}>

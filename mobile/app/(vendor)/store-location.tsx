@@ -11,6 +11,7 @@ import ScreenShell from '../../src/components/ScreenShell';
 import StoreMap from '../../src/components/StoreMap';
 import { Button, Card, EmptyState, SectionTitle, Toast, useToast } from '../../src/ui';
 import { LOCKED_COPY, formatCoordinates, isLocked, mapsUrl, validCoordinates, type Coordinates } from '../../src/features/profile/storeSettings';
+import { pinMismatch } from '../../src/features/profile/polishRules';
 import { accountApi, loadVendorMe, useVendorMe } from '../../src/services/vendorApi/account';
 import { friendlyError } from '../../src/services/vendorApi/http';
 import { Colors, Layout, Spacing } from '../../src/theme/tokens';
@@ -101,7 +102,11 @@ export default function StoreLocationScreen() {
       <View style={s.body}>
         <Card style={s.gap}>
           <SectionTitle title="Saved location" />
-          {saved ? (
+          {saved && pinMismatch(app?.city, saved) ? (
+            <Text style={s.lockTitle} accessibilityRole="alert">
+              Location needs updating. The saved pin does not match your store city. Use my current location below to re-pin.
+            </Text>
+          ) : saved ? (
             <>
               <StoreMap coordinates={saved} />
               <Text style={s.coords} accessibilityLabel={`Saved coordinates ${formatCoordinates(saved)}`}>
@@ -109,9 +114,10 @@ export default function StoreLocationScreen() {
               </Text>
               <Button label="Open in Maps" icon="map-outline" variant="secondary" compact onPress={() => void Linking.openURL(mapsUrl(saved))} />
             </>
-          ) : (
+          ) : null}
+          {!saved ? (
             <EmptyState icon="location-outline" title="No location saved yet" message="Add your store's position so GlowVai can match orders to your shop." />
-          )}
+          ) : null}
         </Card>
 
         {locked ? (

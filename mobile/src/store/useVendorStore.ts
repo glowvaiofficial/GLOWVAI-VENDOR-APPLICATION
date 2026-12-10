@@ -160,7 +160,7 @@ const useVendorStore = create<VendorStore>((set) => ({
   inventory: {},
   inventoryStatus: initialInventory,
   replaceInventory: (records) =>
-    set({ inventory: Object.fromEntries(records.map(r => [inventoryKey(r.productId, r.variantId), r])) }),
+    set({ inventory: Object.fromEntries((records ?? []).filter(r => !!r && !!r.productId).map(r => [inventoryKey(r.productId, r.variantId), r])) }),
   mergeInventory: (records) =>
     set((s) => ({ inventory: { ...s.inventory, ...Object.fromEntries(records.map(r => [inventoryKey(r.productId, r.variantId), r])) } })),
   variantCatalogue: {},

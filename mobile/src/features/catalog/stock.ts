@@ -5,7 +5,8 @@
  */
 import type { InventoryRecord } from '../../services/vendorApi/inventory';
 import type { CatalogProduct } from './catalogSource';
-import { LOW_STOCK_LEVEL } from './inventory';
+/** Low stock: 3 or fewer units on the shelf. (Defined here so these rules stay free of store imports.) */
+export const LOW_STOCK_LEVEL = 3;
 
 export type RowState = 'not_stocked' | 'selling' | 'low' | 'out' | 'paused';
 
@@ -46,11 +47,14 @@ export function formatRupees(amount: number) {
 }
 
 /** Builds rows for every published product, in catalogue order. */
-export function buildRows(products: CatalogProduct[], inventory: Record<string, InventoryRecord>): ProductRow[] {
-  return products.map(product => {
-    const record = inventory[product.id];
-    return { product, record, state: rowState(record) };
-  });
+export function buildRows(products: CatalogProduct[] | null | undefined, inventory: Record<string, InventoryRecord> | null | undefined): ProductRow[] {
+  const inv = inventory ?? {};
+  return (Array.isArray(products) ? products : [])
+    .filter(product => !!product && typeof product.id === 'string' && product.id !== '')
+    .map(product => {
+      const record = inv[product.id] ?? undefined;
+      return { product: { ...product, pictures: Array.isArray(product.pictures) ? product.pictures : [] }, record, state: rowState(record) };
+    });
 }
 
 /** Checks a price override: empty is fine (GlowVai price), otherwise > 0 and at most the MRP. */

@@ -5,7 +5,7 @@
  */
 
 /** Shown above the permission button. iOS shows its own system prompt after the user taps the button. */
-export const PUSH_PERMISSION_COPY = 'GlowVai sends order updates and delivery alerts. You can change this anytime in Settings.';
+export const PUSH_PERMISSION_COPY = "GlowVai sends order updates and delivery alerts. You can change this anytime in your phone's Settings.";
 
 export const NOT_SET_UP_MESSAGE = 'Notifications are not set up yet';
 

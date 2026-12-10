@@ -362,19 +362,19 @@ export function dispatchView(o: DispatchInput): DispatchView {
 
 // ── Small formatters ─────────────────────────────────────────────────────────
 
-/** Indian grouping, no decimals, independent of the device locale: "Rs 1,23,456". */
+/** Indian grouping, no decimals, independent of the device locale: "₹1,23,456". */
 export function formatRupees(value: number | null | undefined): string {
   const n = Math.round(Number(value) || 0);
   const s = String(Math.abs(n));
   const last3 = s.slice(-3);
   const rest = s.slice(0, -3);
   const grouped = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${last3}` : last3;
-  return `${n < 0 ? '-' : ''}Rs ${grouped}`;
+  return `${n < 0 ? '-' : ''}₹${grouped}`;
 }
 
-/** "Rs 1,200" style without the prefix (for tables). */
+/** "₹1,200" style without the prefix (for tables). */
 export function formatGrouped(value: number | null | undefined): string {
-  return formatRupees(value).replace(/^(-?)Rs /, '$1');
+  return formatRupees(value).replace(/^(-?)₹/, '$1');
 }
 
 // ── Defensive view helpers (every new field is optional) ─────────────────────

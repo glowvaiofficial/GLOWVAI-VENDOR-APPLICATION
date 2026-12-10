@@ -25,7 +25,7 @@
       ],
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyBnoALeig5N1NnsBijm23oaATTfcNHqwXg"
+          "apiKey": "AIzaSyCxOK-97W3-vwgE1xUHFeT3yyFXGrEiSac"
         }
       },
       "googleServicesFile": "./google-services.json"

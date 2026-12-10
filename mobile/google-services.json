@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "353135878239",
+    "firebase_url": "https://glowvai-38bde-default-rtdb.firebaseio.com",
+    "project_id": "glowvai-38bde",
+    "storage_bucket": "glowvai-38bde.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:353135878239:android:33d63678ae3047272ffbea",
+        "android_client_info": {
+          "package_name": "com.glowvai.vendor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "353135878239-ktal3s3rfrcqesd2gpasocuf6mglmev5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.glowvai.vendor",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "353135878239-m4lr37fg3jg5r81mmlc1o8d0pk5jr10f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAu-FJqQV7VScQ5tx02aqDDSO9LFYxPxA0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "353135878239-m4lr37fg3jg5r81mmlc1o8d0pk5jr10f.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

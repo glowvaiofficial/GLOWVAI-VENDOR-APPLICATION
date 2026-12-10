@@ -48,3 +48,6 @@ Thumbs.db
 # Generated JS bundle for Android
 mobile/android/app/src/main/assets/index.android.bundle
 mobile/dist/
+
+# The vendor Firebase client config is public identifiers only (no secrets); the CI build needs it.
+!mobile/google-services.json

@@ -77,6 +77,7 @@ test('pack-by timer: green above 5 min, blue 5 to 2, red under 2 or overdue', ()
   assert.equal(packTimer(by, by - 3 * 60_000)!.color, '#0B3B8F');
   assert.equal(packTimer(by, by + 1)!.color, '#B42318');
   assert.match(packTimer(by, by + 90_000)!.text, /^Overdue by 1:30$/);
+  assert.equal(packTimer(by, by + (6*3600+9*60+3)*1000)!.text, 'Overdue by 6h 9m');
   assert.equal(packTimer(null, 1), null);
 });
 

@@ -126,10 +126,18 @@ export interface PackTimer {
 export function packTimer(packBy: number | null | undefined, now: number): PackTimer | null {
   if (typeof packBy !== 'number' || !Number.isFinite(packBy) || packBy <= 0) return null;
   const msLeft = packBy - now;
-  if (msLeft <= 0) return { tone: 'overdue', text: `Overdue by ${clock(-msLeft)}`, msLeft, color: StateTones.overdueText, bg: Colors.dangerLight };
+  if (msLeft <= 0) return { tone: 'overdue', text: `Overdue by ${overdueClock(-msLeft)}`, msLeft, color: StateTones.overdueText, bg: Colors.dangerLight };
   const tone: PackTone = msLeft > 5 * 60_000 ? 'comfortable' : 'soon';
   const c = tone === 'comfortable' ? [StateTones.deliveredText, Colors.successLight] : [StateTones.blueText, Colors.primaryLight];
   return { tone, text: `${clock(msLeft)} left`, msLeft, color: c[0], bg: c[1] };
+}
+
+/** Under an hour reads 1:30; longer reads 6h 9m, never 369:03. */
+function overdueClock(ms: number): string {
+  const mins = Math.floor(Math.max(0, ms) / 60_000);
+  if (mins < 60) return clock(ms);
+  const h = Math.floor(mins / 60);
+  return h < 24 ? `${h}h ${mins % 60}m` : `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
 function clock(ms: number): string {

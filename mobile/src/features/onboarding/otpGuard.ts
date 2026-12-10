@@ -10,8 +10,16 @@
 
 export const REUSE_WINDOW_MS = 5 * 60 * 1000;
 export const NOTICE_WINDOW_MS = 10 * 60 * 1000;
-/** Firebase gives no wait time with auth/too-many-requests; its per-number throttle lasts about this long. */
-export const FIREBASE_THROTTLE_SECONDS = 300;
+/** Resend countdown: 30 s for the shop route, 60 s for Firebase (re-tapping extends Firebase's own block). */
+export const RESEND_SECONDS_SHOP = 30;
+export const RESEND_SECONDS_FIREBASE = 60;
+
+/** Firebase gives no wait time with auth/too-many-requests, so the copy must not promise one. */
+export const firebaseThrottleCopy = (): string =>
+  'Firebase is limiting new codes for this number. Please don\u2019t tap again for a while (it can take up to an hour). If you already received an SMS, tap \u201cI already have a code\u201d.';
+
+/** Calm hint on the code step while a send is pending or a code went out in the last 10 minutes. */
+export const ARRIVAL_HINT = 'Your code can take a few minutes to arrive. Keep this screen open. Don\u2019t tap Resend.';
 
 /** "in 45 s", "in 2 min"; "in about 5 minutes" when no wait time is known. */
 export function formatRetryAfter(seconds?: number | null): string {

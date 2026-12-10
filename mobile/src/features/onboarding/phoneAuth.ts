@@ -21,13 +21,13 @@ import {
 import { CLIENT_HEADERS, ENV } from '../../config/env';
 import { getFirebaseAuth } from '../../config/firebase';
 import { vendorFetch } from '../../services/vendorApi/http';
-import { nativeAuthModule, sendNativeCode } from './nativePhoneSend';
+import { NATIVE_ID_TTL_MS, nativeAuthModule, sendNativeCode } from './nativePhoneSend';
 import { PhoneAuthError, createOtpRouter, isThrottleError, throttledError } from './phoneOtpRouting';
-import { checkThrottleCopy, createSendGuard, throttleCopy, wrongCodeCopy, type SendOutcome } from './otpGuard';
+import { RESEND_SECONDS_FIREBASE, RESEND_SECONDS_SHOP, checkThrottleCopy, createSendGuard, throttleCopy, wrongCodeCopy, type SendOutcome } from './otpGuard';
 
 export { PhoneAuthError };
 
-export const RESEND_SECONDS = 30;
+export const RESEND_SECONDS = RESEND_SECONDS_SHOP;
 export const OTP_LENGTH = 6;
 
 /** "+919876543210" from a number as typed (10 digits starting 6-9, optional +91, 91 or 0 in front), or null. */
@@ -112,7 +112,19 @@ function placeholderVerifier(): ApplicationVerifier & { _reset(): void } {
 
 let confirmation: { e164: string; result: ConfirmationResult } | null = null;
 // Real SMS: the native Firebase SDK sent the code; the JS SDK checks it so the app's session layer is the one signed in.
-let nativePending: { e164: string; verificationId: string } | null = null;
+let nativeSendFor: string | null = null; // the number of the latest native send (an old send's late auto-read is ignored)
+let nativePending: { e164: string; verificationId: string; at: number } | null = null;
+
+// Auto-read: the code screen listens here; when the native SDK reads the SMS by itself it gets (number, code).
+type AutoReadListener = (e164: string, code: string) => void;
+const autoReadListeners = new Set<AutoReadListener>();
+/** Subscribe to SMS codes the phone read by itself. Returns the unsubscribe function. */
+export function onAutoReadCode(listener: AutoReadListener): () => void {
+  autoReadListeners.add(listener);
+  return () => {
+    autoReadListeners.delete(listener);
+  };
+}
 
 const router = createOtpRouter({
   serverSend: async e164 => {
@@ -130,9 +142,16 @@ const router = createOtpRouter({
   firebaseSend: async e164 => {
     confirmation = null;
     nativePending = null;
+    nativeSendFor = e164;
     const na = nativeAuthModule();
     if (na) {
-      nativePending = { e164, verificationId: await sendNativeCode(na, e164) };
+      const id = await sendNativeCode(na, e164, 30000, read => {
+        // Ignore a read for a number that is no longer the pending one (the person changed number meanwhile).
+        if (nativeSendFor !== e164) return;
+        nativePending = { e164, verificationId: read.verificationId, at: Date.now() };
+        autoReadListeners.forEach(l => l(e164, read.code));
+      });
+      nativePending = { e164, verificationId: id, at: Date.now() };
       return;
     }
     // Last resort (no native module: Expo web, Expo Go): the JS SDK, which only accepts Firebase test numbers.
@@ -140,10 +159,12 @@ const router = createOtpRouter({
     confirmation = { e164, result };
   },
   firebaseConfirm: async (e164, code) => {
+    if (nativePending && nativePending.e164 === e164 && Date.now() - nativePending.at > NATIVE_ID_TTL_MS) nativePending = null;
     if (nativePending && nativePending.e164 === e164) {
       // A wrong code throws and keeps the verification id, so the person can type the code again.
       const cred = await signInWithCredential(getFirebaseAuth(), PhoneAuthProvider.credential(nativePending.verificationId, code));
       nativePending = null;
+      nativeSendFor = null;
       return cred.user.uid;
     }
     if (!confirmation || confirmation.e164 !== e164) throw Object.assign(new Error('no code'), { code: 'auth/no-pending-code' });
@@ -170,7 +191,10 @@ export function sendPhoneCode(e164: string, opts: { resend?: boolean } = {}): Pr
 export const hasPendingCode = (e164: string): boolean => guard.hasPending(e164);
 
 /** Seconds left of the resend countdown for this number (0 when none). */
-export const resendWaitLeft = (e164: string): number => guard.resendWaitLeft(e164, RESEND_SECONDS);
+export const resendWaitLeft = (e164: string): number => guard.resendWaitLeft(e164, resendSecondsFor(e164));
+
+/** The resend countdown length: 60 s when Firebase sent the code, 30 s for the shop route. */
+export const resendSecondsFor = (e164: string): number => (router.viaOf(e164) === 'firebase' ? RESEND_SECONDS_FIREBASE : RESEND_SECONDS_SHOP);
 
 /** Checks the code and signs the phone's account in. Returns the Firebase uid. */
 export async function signInWithPhoneCode(e164: string, code: string): Promise<string> {

@@ -6,9 +6,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Banner, Button, LinkButton, TextField, SellerColors as C, S } from './kit';
 import {
-  OTP_LENGTH, PhoneAuthError, RESEND_SECONDS, hasPendingCode, indianE164, linkPhoneWithCode, maskedPhone, otpCodeOf, resendWaitLeft, sendPhoneCode, signInWithPhoneCode,
+  OTP_LENGTH, PhoneAuthError, hasPendingCode, indianE164, linkPhoneWithCode, maskedPhone, onAutoReadCode, otpCodeOf, resendSecondsFor, resendWaitLeft, sendPhoneCode, signInWithPhoneCode,
 } from './phoneAuth';
-import { alreadySentNotice, throttleCopy } from './otpGuard';
+import { ARRIVAL_HINT, alreadySentNotice, throttleCopy } from './otpGuard';
 
 export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 'link'; onDone: () => void; submitLabel: string }) {
   const [phone, setPhone] = useState('');
@@ -17,6 +17,8 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const sending = useRef(false);
+  const confirming = useRef(false);
+  const earlyRead = useRef<{ number: string; code: string } | null>(null); // read before the code step opened
   const [fieldError, setFieldError] = useState('');
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
@@ -30,6 +32,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
   const send = async (number: string, resend = false) => {
     if (sending.current) return; // a second tap while a send is running does nothing
     sending.current = true;
+    earlyRead.current = null;
     setBusy(true);
     setError('');
     setNotice('');
@@ -37,15 +40,21 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
       const outcome = await sendPhoneCode(number, { resend });
       if (outcome === 'already-sent' && !hasPendingCode(number)) throw new PhoneAuthError(throttleCopy());
       setE164(number);
-      setWait(outcome === 'sent' ? RESEND_SECONDS : resendWaitLeft(number));
+      setWait(outcome === 'sent' ? resendSecondsFor(number) : resendWaitLeft(number));
       if (outcome === 'already-sent') setNotice(alreadySentNotice(maskedPhone(number)));
+      const early = earlyRead.current;
+      earlyRead.current = null;
+      if (early && early.number === number) {
+        setCode(early.code);
+        void confirmCode(number, early.code);
+      }
     } catch (e) {
       // A failed send never opens the code step: keep the typed number and show the banner (a throttle included).
       if (!resend) setE164(null);
       setError(e instanceof PhoneAuthError ? e.message : 'We could not send the code. Try again.');
     } finally {
       sending.current = false;
-      setBusy(false);
+      if (!confirming.current) setBusy(false);
     }
   };
 
@@ -67,17 +76,15 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     if (!busy) void send(n);
   };
 
-  const submitCode = async () => {
-    const c = otpCodeOf(code);
-    if (!c || !e164) return setFieldError(`Enter the ${OTP_LENGTH}-digit code from the SMS.`);
-    if (busy) return;
+  const confirmCode = async (number: string, c: string) => {
     setFieldError('');
+    confirming.current = true;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      if (mode === 'signin') await signInWithPhoneCode(e164, c);
-      else await linkPhoneWithCode(e164, c);
+      if (mode === 'signin') await signInWithPhoneCode(number, c);
+      else await linkPhoneWithCode(number, c);
       onDone();
     } catch (e) {
       setError(e instanceof PhoneAuthError ? e.message : 'We could not check the code. Try again.');
@@ -86,8 +93,27 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
         setCode('');
       }
       setBusy(false);
+    } finally {
+      confirming.current = false;
     }
   };
+
+  const submitCode = () => {
+    const c = otpCodeOf(code);
+    if (!c || !e164) return setFieldError(`Enter the ${OTP_LENGTH}-digit code from the SMS.`);
+    if (busy || confirming.current) return;
+    void confirmCode(e164, c);
+  };
+
+  // The phone read the SMS by itself: fill the box and confirm exactly like a manual confirm.
+  const autoRead = useRef<(number: string, c: string) => void>(() => undefined);
+  autoRead.current = (number, c) => {
+    if (sending.current && e164 !== number) earlyRead.current = { number, code: c };
+    if (!e164 || e164 !== number || busy || confirming.current) return;
+    setCode(c);
+    void confirmCode(number, c);
+  };
+  useEffect(() => onAutoReadCode((number, c) => autoRead.current(number, c)), []);
 
   return (
     <View>
@@ -125,7 +151,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
         <>
           <TextField
             label={`Code sent to ${maskedPhone(e164)}`}
-            placeholder="123456"
+            placeholder="6-digit code"
             value={code}
             onChangeText={v => {
               setCode(v.replace(/[^\d ]/g, '').slice(0, 7));
@@ -157,6 +183,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
               testID="phone-change"
             />
           </View>
+          {busy || hasPendingCode(e164) ? <Text style={st.note}>{ARRIVAL_HINT}</Text> : null}
           <Text style={st.note}>The code is valid for a few minutes. Never share it with anyone.</Text>
         </>
       )}

@@ -6,7 +6,15 @@
  * layer (src/services/session.ts). Pure logic with an injected module, so it is unit tested. Never logs a number or code.
  */
 
-export type NativeSnapshot = { state: string; verificationId?: string | null; error?: { code?: string } | null };
+export type NativeSnapshot = { state: string; verificationId?: string | null; code?: string | null; error?: { code?: string } | null };
+
+/** Longest SMS auto-retrieval wait Android allows (seconds). The verification id stays valid after it ends. */
+export const NATIVE_TIMEOUT_SECONDS = 120;
+/** How long the verification id is kept in memory so a manually typed late code still works. */
+export const NATIVE_ID_TTL_MS = 10 * 60 * 1000;
+
+/** What the native SDK read by itself (instant verification or Android SMS auto-retrieval). */
+export type AutoRead = { verificationId: string; code: string };
 export type NativeAuth = {
   verifyPhoneNumber(
     phone: string,
@@ -34,7 +42,13 @@ const codeOf = (e: unknown): string => {
 };
 
 /** Resolves with the verification id once Firebase says the SMS was sent; rejects with an error carrying a Firebase code. */
-export function sendNativeCode(na: () => NativeAuth, e164: string, timeoutMs = 30000): Promise<string> {
+export function sendNativeCode(
+  na: () => NativeAuth,
+  e164: string,
+  timeoutMs = 30000,
+  onAutoRead?: (read: AutoRead) => void,
+  forceResend = false,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     let done = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,12 +61,20 @@ export function sendNativeCode(na: () => NativeAuth, e164: string, timeoutMs = 3
     };
     try {
       na()
-        .verifyPhoneNumber(e164, 60, false)
+        .verifyPhoneNumber(e164, NATIVE_TIMEOUT_SECONDS, forceResend)
         .on(
           'state_changed',
           snap => {
             if ((snap.state === 'sent' || snap.state === 'verified') && snap.verificationId) finish(snap.verificationId);
             else if (snap.state === 'error') finish(null, codeOf(snap.error));
+            // The listener stays attached after the send resolves, so a late auto-read still arrives.
+            if (snap.state === 'verified' && snap.verificationId && typeof snap.code === 'string' && /^\d{4,8}$/.test(snap.code)) {
+              try {
+                onAutoRead?.({ verificationId: snap.verificationId, code: snap.code });
+              } catch {
+                // The manual path still works.
+              }
+            }
           },
           e => finish(null, codeOf(e)),
         );

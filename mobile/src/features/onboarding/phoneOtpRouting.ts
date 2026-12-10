@@ -6,7 +6,7 @@
  * without React Native. Nothing here logs or stores a number or a code.
  */
 
-import { FIREBASE_THROTTLE_SECONDS, throttleCopy, wrongCodeCopy } from './otpGuard';
+import { firebaseThrottleCopy, wrongCodeCopy } from './otpGuard';
 
 export class PhoneAuthError extends Error {
   /** True when the code can no longer be checked and a new one must be requested. */
@@ -65,7 +65,7 @@ export function firebasePhoneError(e: unknown): PhoneAuthError {
     case 'auth/no-pending-code':
       return new PhoneAuthError('This code has expired. Request a new one.', true);
     case 'auth/too-many-requests':
-      return throttledError(throttleCopy(FIREBASE_THROTTLE_SECONDS), FIREBASE_THROTTLE_SECONDS);
+      return throttledError(firebaseThrottleCopy());
     case 'auth/quota-exceeded':
       return new PhoneAuthError('We cannot send codes right now. Please try again in a little while.');
     case 'auth/network-request-failed':
@@ -122,6 +122,11 @@ export function createOtpRouter(steps: OtpSteps) {
       const uid = await steps.serverVerify(e164, code);
       sentVia = null;
       return uid;
+    },
+
+    /** Which path sent the last code to this number (null when none). */
+    viaOf(e164: string): 'server' | 'firebase' | null {
+      return sentVia && sentVia.e164 === e164 ? sentVia.via : null;
     },
 
     reset() {

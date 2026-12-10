@@ -95,11 +95,26 @@ test('retry-after formatting and copy', () => {
   assert.equal(formatRetryAfter(120), 'in 2 min');
   assert.equal(formatRetryAfter(121), 'in 3 min');
   assert.equal(formatRetryAfter(undefined), 'in about 5 minutes');
-  assert.equal(throttleCopy(), 'Too many codes were requested for this number. Please try again in about 5 minutes.');
-  assert.equal(throttleCopy(FIREBASE_THROTTLE_SECONDS), 'Too many codes were requested for this number. Please try again in 5 min.');
+  assert.equal(throttleCopy(), 'Too many codes were requested for this number. Please try again in about 5 minutes. If you already got a code, tap \u201cI already have a code\u201d.');
+  assert.equal(throttleCopy(FIREBASE_THROTTLE_SECONDS), 'Too many codes were requested for this number. Please try again in 5 min. If you already got a code, tap \u201cI already have a code\u201d.');
   assert.equal(alreadySentNotice('+91 ••••• 1234'), 'We already sent a code to +91 ••••• 1234. Enter it below.');
   assert.equal(wrongCodeCopy(2), 'That code is not right. You have 2 tries left.');
   assert.equal(wrongCodeCopy(1), 'That code is not right. You have 1 try left.');
   assert.match(wrongCodeCopy(), /not right/);
   assert.doesNotMatch(throttleCopy(), /wait a while/i);
+});
+
+test('throttled with no earlier send rejects and reports no pending code', async () => {
+  const g = createSendGuard();
+  await assert.rejects(g.send(P, async () => { throw throttled(); }, throttle));
+  assert.equal(g.hasPending(P), false);
+});
+
+test('hasPending is true for 10 minutes after a real send, then false', async () => {
+  const c = clock();
+  const g = createSendGuard(c.now);
+  await g.send(P, async () => undefined, throttle);
+  assert.equal(g.hasPending(P), true);
+  c.advance(11 * 60 * 1000);
+  assert.equal(g.hasPending(P), false);
 });

@@ -166,6 +166,9 @@ export function sendPhoneCode(e164: string, opts: { resend?: boolean } = {}): Pr
   return guard.send(e164, () => router.send(e164), isThrottleError, opts);
 }
 
+/** True when a code really went out to this number in the last 10 minutes (so the code step makes sense). */
+export const hasPendingCode = (e164: string): boolean => guard.hasPending(e164);
+
 /** Seconds left of the resend countdown for this number (0 when none). */
 export const resendWaitLeft = (e164: string): number => guard.resendWaitLeft(e164, RESEND_SECONDS);
 

@@ -22,7 +22,7 @@ export function formatRetryAfter(seconds?: number | null): string {
 
 /** Friendly copy when too many codes were requested and there is no earlier code to use. */
 export const throttleCopy = (retryAfterSeconds?: number | null): string =>
-  `Too many codes were requested for this number. Please try again ${formatRetryAfter(retryAfterSeconds)}.`;
+  `Too many codes were requested for this number. Please try again ${formatRetryAfter(retryAfterSeconds)}. If you already got a code, tap \u201cI already have a code\u201d.`;
 
 /** Friendly copy when too many codes were checked from this phone or network. */
 export const checkThrottleCopy = (retryAfterSeconds?: number | null): string =>
@@ -73,6 +73,8 @@ export function createSendGuard(now: () => number = Date.now) {
       inflight.set(e164, p);
       return p;
     },
+    /** True when a code was really sent to this number within the window (default: the 10-minute notice window). */
+    hasPending: (e164: string, windowMs: number = NOTICE_WINDOW_MS): boolean => recent(e164, windowMs),
     /** True while a send to this number is running. */
     isSending: (e164: string): boolean => inflight.has(e164),
     /** Seconds left of the resend countdown for this number (0 when none). */

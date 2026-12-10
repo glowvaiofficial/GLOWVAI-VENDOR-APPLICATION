@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { headerTopInset } from '../theme/safeArea';
 import { useRouter, usePathname } from 'expo-router';
 import { Colors, Spacing, BorderRadii, Breakpoints, Layout } from '../theme/tokens';
 import { FontFamily } from '../theme/typography';
@@ -54,9 +55,8 @@ const BAR_HEIGHT_DESKTOP = 64;
 
 function useTopInset() {
   const insets = useSafeAreaInsets();
-  // On Android the window already starts below the status bar, so adding the inset again left a
-  // blank band above every header. The header sits right under the phone's clock line.
-  return Platform.OS === 'android' ? 0 : insets.top;
+  // The inset the system reports (0 when the window already starts below the status bar), so the header never sits under the clock.
+  return headerTopInset(insets.top);
 }
 
 export function useHeaderHeight(): number {

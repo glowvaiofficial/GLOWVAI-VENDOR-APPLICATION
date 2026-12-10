@@ -96,9 +96,20 @@ export const accountApi = {
       body: !isOnline && reason ? { isOnline, reason } : { isOnline },
     }),
   /** Saves store location, service pincodes or opening hours (PATCH /api/vendor/profile). */
+  /** Saves the store's own payout account (PUT /api/vendor/payout-account). The server keeps the full number and sends back only the last 4 digits. */
+  savePayoutAccount: (input: PayoutAccountInput) =>
+    vendorFetch<{ ok: true; bank: { holderName: string; bankName: string; ifscMasked: string; accLast4: string; upiVpa?: string } }>('/api/vendor/payout-account', { method: 'PUT', body: input }),
   updateProfile: (patch: ProfilePatch) =>
     vendorFetch<{ ok: true; application?: Partial<VendorApplicationView> }>('/api/vendor/profile', { method: 'PATCH', body: patch }),
 };
+
+export interface PayoutAccountInput {
+  holderName: string;
+  bankName?: string;
+  ifsc?: string;
+  accountNumber?: string;
+  upiVpa?: string;
+}
 
 export interface ProfilePatch {
   coordinates?: { latitude: number; longitude: number };

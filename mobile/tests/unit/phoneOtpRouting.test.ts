@@ -65,10 +65,24 @@ test('error copy has no technical words', () => {
   }
 });
 
-test('Firebase too-many-requests is a friendly throttle with a 5 minute wait', () => {
+test('Firebase too-many-requests is an honest throttle without a guessed wait', () => {
   const e = firebasePhoneError({ code: 'auth/too-many-requests' });
   assert.equal(e.throttled, true);
-  assert.equal(e.retryAfterSeconds, 300);
-  assert.match(e.message, /try again in 5 min/);
-  assert.doesNotMatch(e.message, /wait a while/i);
+  assert.equal(e.retryAfterSeconds, undefined);
+  assert.match(e.message, /Firebase is limiting new codes/);
+  assert.match(e.message, /up to an hour/);
+  assert.doesNotMatch(e.message, /try again in/i);
+});
+
+test('router remembers which path sent the code', async () => {
+  const router = createOtpRouter({
+    serverSend: async () => { throw new PhoneAuthError('off', false, 'OTP_NOT_CONFIGURED'); },
+    serverVerify: async () => 'uid',
+    firebaseSend: async () => undefined,
+    firebaseConfirm: async () => 'uid',
+  });
+  assert.equal(router.viaOf('+910000000001'), null);
+  await router.send('+910000000001');
+  assert.equal(router.viaOf('+910000000001'), 'firebase');
+  assert.equal(router.viaOf('+910000000002'), null);
 });

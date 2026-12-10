@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FIREBASE_THROTTLE_SECONDS, REUSE_WINDOW_MS, alreadySentNotice, createSendGuard, formatRetryAfter, throttleCopy, wrongCodeCopy,
+  ARRIVAL_HINT, REUSE_WINDOW_MS, RESEND_SECONDS_FIREBASE, RESEND_SECONDS_SHOP, firebaseThrottleCopy, alreadySentNotice, createSendGuard, formatRetryAfter, throttleCopy, wrongCodeCopy,
 } from '../../src/features/onboarding/otpGuard';
 
 const P = '+910000000000';
@@ -96,7 +96,15 @@ test('retry-after formatting and copy', () => {
   assert.equal(formatRetryAfter(121), 'in 3 min');
   assert.equal(formatRetryAfter(undefined), 'in about 5 minutes');
   assert.equal(throttleCopy(), 'Too many codes were requested for this number. Please try again in about 5 minutes. If you already got a code, tap \u201cI already have a code\u201d.');
-  assert.equal(throttleCopy(FIREBASE_THROTTLE_SECONDS), 'Too many codes were requested for this number. Please try again in 5 min. If you already got a code, tap \u201cI already have a code\u201d.');
+  assert.equal(throttleCopy(90), 'Too many codes were requested for this number. Please try again in 2 min. If you already got a code, tap \u201cI already have a code\u201d.');
+  assert.equal(
+    firebaseThrottleCopy(),
+    'Firebase is limiting new codes for this number. Please don\u2019t tap again for a while (it can take up to an hour). If you already received an SMS, tap \u201cI already have a code\u201d.',
+  );
+  assert.doesNotMatch(firebaseThrottleCopy(), /5 min/);
+  assert.equal(ARRIVAL_HINT, 'Your code can take a few minutes to arrive. Keep this screen open. Don\u2019t tap Resend.');
+  assert.equal(RESEND_SECONDS_SHOP, 30);
+  assert.equal(RESEND_SECONDS_FIREBASE, 60);
   assert.equal(alreadySentNotice('+91 ••••• 1234'), 'We already sent a code to +91 ••••• 1234. Enter it below.');
   assert.equal(wrongCodeCopy(2), 'That code is not right. You have 2 tries left.');
   assert.equal(wrongCodeCopy(1), 'That code is not right. You have 1 try left.');

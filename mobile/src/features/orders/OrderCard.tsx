@@ -35,7 +35,7 @@ function OrderCard({
       <Pressable
         onPress={() => onOpen(order)}
         accessibilityRole="button"
-        accessibilityLabel={`Order ${order.reference}, ${units} items, ${formatRupees(order.itemsValue)}. Open`}
+        accessibilityLabel={`Order ${order.reference}, ${units} ${units === 1 ? 'item' : 'items'}, ${formatRupees(order.itemsValue)}. Open`}
         style={({ pressed }) => [c.body, pressed && { backgroundColor: Colors.surface }]}
       >
         <View style={c.top}>

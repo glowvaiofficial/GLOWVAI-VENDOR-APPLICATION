@@ -391,7 +391,7 @@ type CustomerInput = Pick<Order, 'customerFirstName'> & { customer?: Order['cust
 
 /** "Indiranagar · 560038 · 2.4 km". Empty string when the server sent no area. */
 export function customerAreaLine(o: CustomerInput): string {
-  const km = typeof o.distanceKm === 'number' && Number.isFinite(o.distanceKm) ? `${o.distanceKm.toFixed(1)} km` : '';
+  const km = typeof o.distanceKm === 'number' && Number.isFinite(o.distanceKm) && o.distanceKm > 0 ? `${o.distanceKm.toFixed(1)} km` : '';
   return [o.customer?.area, o.customer?.pincode, km].filter(Boolean).join(' · ');
 }
 

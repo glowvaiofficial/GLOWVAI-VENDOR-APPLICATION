@@ -82,7 +82,8 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('every screen is reachable: some link, redirect or router call points to it', () => {
   const linked = new Set(links.map(l => l.route));
   // Entered by the session router, the status screen, or an in-app template route, not by a literal link.
-  const entryOnly = new Set(['/', '/(auth)/otp']);
+  // register and forgot-password are kept as routes but sign-in is phone-code only, so no UI links to them.
+  const entryOnly = new Set(['/', '/(auth)/otp', '/(auth)/register', '/(auth)/forgot-password']);
   const orphans = [...screens].filter(r => !linked.has(r) && !entryOnly.has(r));
   assert.deepEqual(orphans, [], 'screens nothing links to: ' + orphans.join(', '));
 });

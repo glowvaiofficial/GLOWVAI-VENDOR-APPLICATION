@@ -55,7 +55,7 @@ test('wrong Firebase code keeps the path; expired one restarts', async () => {
     },
   });
   await router.send(P);
-  await assert.rejects(() => router.confirm(P, '1'), (e: PhoneAuthError) => !e.restart && /wrong/.test(e.message));
+  await assert.rejects(() => router.confirm(P, '1'), (e: PhoneAuthError) => !e.restart && /not right/.test(e.message));
   await assert.rejects(() => router.confirm(P, '1'), (e: PhoneAuthError) => e.restart);
 });
 
@@ -63,4 +63,12 @@ test('error copy has no technical words', () => {
   for (const c of ['auth/captcha-check-failed', 'auth/operation-not-allowed', 'auth/whatever']) {
     assert.doesNotMatch(firebasePhoneError({ code: c }).message, /auth\/|firebase|captcha/i);
   }
+});
+
+test('Firebase too-many-requests is a friendly throttle with a 5 minute wait', () => {
+  const e = firebasePhoneError({ code: 'auth/too-many-requests' });
+  assert.equal(e.throttled, true);
+  assert.equal(e.retryAfterSeconds, 300);
+  assert.match(e.message, /try again in 5 min/);
+  assert.doesNotMatch(e.message, /wait a while/i);
 });

@@ -11,7 +11,7 @@ export default function ProcurementScreen() {
       title="Purchase orders"
       heading="Purchase orders are not available yet"
       icon="clipboard-outline"
-      message="Ordering from suppliers is not part of the GlowVai seller app yet. Keep buying stock the way you do today and update quantities in Inventory."
+      message="Ordering from suppliers is not in the app yet. Keep updating quantities in Inventory."
     />
   );
 }

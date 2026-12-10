@@ -26,7 +26,9 @@ import { Colors, Spacing, BorderRadii, Layout } from '../theme/tokens';
 import { FontFamily } from '../theme/typography';
 import Wordmark, { BrandMark } from './Wordmark';
 
-export type MobileTab = 'home' | 'orders' | 'catalog' | 'earnings' | 'profile';
+import { SECTION_OF, routeNameFromPath, tabForPath, type MobileTab } from './tabSections';
+export { routeNameFromPath, tabForPath };
+export type { MobileTab };
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -49,53 +51,8 @@ export const TAB_ITEMS: readonly NavItem[] = [
 /** Route file names (inside app/(vendor)) of the five tab roots. */
 export const TAB_ROUTE_NAMES: readonly string[] = TAB_ITEMS.map(t => t.key);
 
-/** Which tab each secondary screen belongs to, so the active tab is right on every screen. */
-const SECTION_OF: Record<string, MobileTab> = {
-  home: 'home',
-  analytics: 'home',
-  notifications: 'home',
-  orders: 'orders',
-  'order-detail': 'orders',
-  'pack-order': 'orders',
-  'ready-pickup': 'orders',
-  returns: 'orders',
-  messages: 'orders',
-  catalog: 'catalog',
-  'add-sku': 'catalog',
-  'product-request': 'catalog',
-  'recommended-skus': 'catalog',
-  expiry: 'catalog',
-  procurement: 'catalog',
-  promotions: 'catalog',
-  earnings: 'earnings',
-  'payout-detail': 'earnings',
-  'bank-edit': 'earnings',
-  'tax-documents': 'earnings',
-  profile: 'profile',
-  security: 'profile',
-  team: 'profile',
-  'multi-store': 'profile',
-  compliance: 'profile',
-  support: 'profile',
-  'store-location': 'profile',
-  'service-area': 'profile',
-  'opening-hours': 'profile',
-  reviews: 'profile',
-};
-
 /** Screens that are a focused task with their own sticky footer: the bottom bar is hidden there. */
 export const FULL_SCREEN_ROUTES: readonly string[] = ['order-detail', 'pack-order', 'ready-pickup', 'add-sku', 'bank-edit'];
-
-/** "/orders", "/(vendor)/orders" or "/order-detail?x=1" -> "orders" / "order-detail" */
-export function routeNameFromPath(pathname: string | null | undefined): string {
-  const clean = (pathname || '').split('?')[0].replace(/\/\([^)]+\)/g, '');
-  const parts = clean.split('/').filter(Boolean);
-  return parts[parts.length - 1] || 'home';
-}
-
-export function tabForPath(pathname: string | null | undefined): MobileTab | null {
-  return SECTION_OF[routeNameFromPath(pathname)] ?? null;
-}
 
 export function isTabRootPath(pathname: string | null | undefined): boolean {
   return TAB_ROUTE_NAMES.includes(routeNameFromPath(pathname));

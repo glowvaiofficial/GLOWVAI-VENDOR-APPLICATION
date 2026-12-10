@@ -5,6 +5,8 @@
  * Nothing here changes an order: GlowVai assigns the rider and records the pickup.
  * File: mobile/app/(vendor)/ready-pickup.tsx
  */
+import { useConnectionStatus } from '../../src/services/connection';
+import { loadFailureCopy } from '../../src/services/failureCopy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -25,6 +27,7 @@ import { Banner, StateView } from '../../src/ui/orderKit';
 
 export default function ReadyForPickupScreen() {
   const router = useRouter();
+  const conn = useConnectionStatus();
   const { orderId } = useLocalSearchParams<{ orderId?: string }>();
   useOrdersDemand();
   const sync = useOrdersSync();
@@ -111,7 +114,7 @@ export default function ReadyForPickupScreen() {
   );
 
   const empty = () => {
-    if (!sync.hasLoaded && sync.state === 'error') return <StateView kind="error" title="We could not load your orders" message={sync.error || undefined} actionLabel="Retry" onAction={sync.retry} />;
+    if (!sync.hasLoaded && sync.state === 'error') return <StateView kind="empty" icon="cloud-offline-outline" title={loadFailureCopy(conn, 'your orders', false).title} message={loadFailureCopy(conn, 'your orders', false, sync.error || undefined).body} actionLabel="Retry" onAction={sync.retry} />;
     if (!sync.hasLoaded) return <SkeletonCards count={2} />;
     if (focusPacked) return null;
     return <StateView kind="empty" icon="cube-outline" title="No packed orders waiting" message="Orders you mark as packed wait here until a GlowVai rider picks them up." />;

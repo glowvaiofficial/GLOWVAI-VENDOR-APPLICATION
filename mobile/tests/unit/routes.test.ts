@@ -89,7 +89,7 @@ test('every screen is reachable: some link, redirect or router call points to it
 });
 
 test('every secondary vendor screen belongs to a tab, so the bottom bar highlights the right section', () => {
-  const nav = read('src/components/MobileBottomNav.tsx');
+  const nav = read('src/components/tabSections.ts');
   const section = nav.slice(nav.indexOf('const SECTION_OF'), nav.indexOf('};', nav.indexOf('const SECTION_OF')));
   const missing = secondary.filter(n => !new RegExp(`[ 	]'?${n}'?:`).test(section));
   assert.deepEqual(missing, [], 'no SECTION_OF entry for: ' + missing.join(', '));

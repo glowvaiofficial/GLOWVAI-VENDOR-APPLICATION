@@ -8,6 +8,8 @@
  * - No earnings figure: the app does not know GlowVai's fees, so it says when earnings appear.
  * File: mobile/app/(vendor)/home.tsx
  */
+import { useConnectionStatus } from '../../src/services/connection';
+import { loadFailureCopy } from '../../src/services/failureCopy';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, Modal, Platform, RefreshControl, StyleSheet, TextInput, useWindowDimensions } from 'react-native';
@@ -40,6 +42,7 @@ type Pending = null | 'online' | 'offline';
 
 export default function StoreCommandCenter() {
   const router = useRouter();
+  const conn = useConnectionStatus();
   const { width } = useWindowDimensions();
   const isExpanded = width >= 1024;
 
@@ -224,7 +227,7 @@ export default function StoreCommandCenter() {
 
           {firstLoadFailed ? (
             <Card>
-              <StateView kind="error" title="We could not load your orders" message={sync.error || undefined} actionLabel="Retry" onAction={sync.retry} />
+              <StateView kind="empty" icon="cloud-offline-outline" title={loadFailureCopy(conn, 'your orders', false).title} message={loadFailureCopy(conn, 'your orders', false, sync.error || undefined).body} actionLabel="Retry" onAction={sync.retry} />
             </Card>
           ) : (
             <>

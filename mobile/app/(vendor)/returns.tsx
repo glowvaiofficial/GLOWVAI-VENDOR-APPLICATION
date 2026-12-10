@@ -13,7 +13,7 @@ export default function ReturnsScreen() {
       title="Returns"
       heading="Returns are not shown in the app yet"
       icon="return-down-back-outline"
-      message="Return and complaint requests for your orders will appear here once GlowVai connects them. GlowVai decides refunds. If a customer return reaches your store now, contact GlowVai support."
+      message="Return and complaint requests for your orders will show up here soon. If a customer return reaches your store now, contact GlowVai support."
       action={{ label: 'Contact support', route: '/(vendor)/support' }}
     />
   );

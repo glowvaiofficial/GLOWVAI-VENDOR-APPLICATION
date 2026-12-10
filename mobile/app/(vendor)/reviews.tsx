@@ -12,7 +12,7 @@ export default function ReviewsScreen() {
       title="Ratings and reviews"
       heading="Reviews are not available yet"
       icon="star-outline"
-      message="Customer ratings for orders from your store will appear here once GlowVai connects them. Only verified orders will be able to leave a review."
+      message="Customer ratings for your store's orders will show up here soon."
       action={{ label: 'Go to Home', route: '/(vendor)/home' }}
     />
   );

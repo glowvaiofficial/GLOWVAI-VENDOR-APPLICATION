@@ -11,10 +11,13 @@ import { FontFamily } from '../../theme/typography';
 import useVendorStore from '../../store/useVendorStore';
 import { refreshOrdersNow } from './sync';
 import { formatClock } from './model';
+import { useConnectionStatus } from '../../services/connection';
+import { loadFailureCopy } from '../../services/failureCopy';
 
 export default function SyncNotice() {
   const sync = useVendorStore(s => s.ordersSync);
   const [busy, setBusy] = useState(false);
+  const conn = useConnectionStatus();
   if (!sync.hasLoaded || sync.state !== 'error') return null;
 
   const retry = async () => {
@@ -27,7 +30,7 @@ export default function SyncNotice() {
     <View style={s.row} accessibilityLiveRegion="polite">
       <Ionicons name="cloud-offline-outline" size={16} color={Colors.textMuted} />
       <Text style={s.text} numberOfLines={2}>
-        Couldn't refresh{sync.lastSyncedAt ? ` · last updated ${formatClock(sync.lastSyncedAt)}` : ''}
+        {loadFailureCopy(conn, 'your orders', true).title}{sync.lastSyncedAt ? ` · last updated ${formatClock(sync.lastSyncedAt)}` : ''}
       </Text>
       <Pressable onPress={retry} disabled={busy} accessibilityRole="button" accessibilityLabel="Retry refreshing orders" style={s.btn}>
         {busy ? <ActivityIndicator size="small" color={Colors.primary} /> : <Text style={s.btnText}>Retry</Text>}

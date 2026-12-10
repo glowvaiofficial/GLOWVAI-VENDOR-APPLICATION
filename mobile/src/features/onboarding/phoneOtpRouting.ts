@@ -6,16 +6,34 @@
  * without React Native. Nothing here logs or stores a number or a code.
  */
 
+import { FIREBASE_THROTTLE_SECONDS, throttleCopy, wrongCodeCopy } from './otpGuard';
+
 export class PhoneAuthError extends Error {
   /** True when the code can no longer be checked and a new one must be requested. */
   restart: boolean;
   /** The server's error code (for example OTP_NOT_CONFIGURED), when there is one. */
   code?: string;
+  /** True when the server or Firebase said "too many requests" (the screen then reuses a recent code if there is one). */
+  throttled = false;
+  /** Seconds to wait, when known. */
+  retryAfterSeconds?: number;
   constructor(message: string, restart = false, code?: string) {
     super(message);
     this.restart = restart;
     this.code = code;
   }
+}
+
+/** A "too many requests" failure with friendly copy and a concrete wait. */
+export function throttledError(message: string, retryAfterSeconds?: number): PhoneAuthError {
+  const e = new PhoneAuthError(message, false, 'TOO_MANY_REQUESTS');
+  e.throttled = true;
+  e.retryAfterSeconds = retryAfterSeconds;
+  return e;
+}
+
+export function isThrottleError(e: unknown): boolean {
+  return (e as { throttled?: unknown } | null)?.throttled === true;
 }
 
 export const NOT_SWITCHED_ON = 'Phone sign-in is not switched on yet. Please try again later.';
@@ -41,14 +59,15 @@ export function firebasePhoneError(e: unknown): PhoneAuthError {
       return new PhoneAuthError("That phone number doesn't look right. Check it and try again.");
     case 'auth/invalid-verification-code':
     case 'auth/missing-verification-code':
-      return new PhoneAuthError('That code is wrong. Check the SMS and try again.');
+      return new PhoneAuthError(wrongCodeCopy());
     case 'auth/code-expired':
     case 'auth/session-expired':
     case 'auth/no-pending-code':
       return new PhoneAuthError('This code has expired. Request a new one.', true);
     case 'auth/too-many-requests':
+      return throttledError(throttleCopy(FIREBASE_THROTTLE_SECONDS), FIREBASE_THROTTLE_SECONDS);
     case 'auth/quota-exceeded':
-      return new PhoneAuthError('Too many attempts. Wait a while, then try again.');
+      return new PhoneAuthError('We cannot send codes right now. Please try again in a little while.');
     case 'auth/network-request-failed':
       return new PhoneAuthError(OFFLINE);
     default:

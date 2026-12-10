@@ -22,7 +22,8 @@ import { CLIENT_HEADERS, ENV } from '../../config/env';
 import { getFirebaseAuth } from '../../config/firebase';
 import { vendorFetch } from '../../services/vendorApi/http';
 import { nativeAuthModule, sendNativeCode } from './nativePhoneSend';
-import { PhoneAuthError, createOtpRouter } from './phoneOtpRouting';
+import { PhoneAuthError, createOtpRouter, isThrottleError, throttledError } from './phoneOtpRouting';
+import { checkThrottleCopy, createSendGuard, throttleCopy, wrongCodeCopy, type SendOutcome } from './otpGuard';
 
 export { PhoneAuthError };
 
@@ -47,12 +48,12 @@ export const otpCodeOf = (input: string): string | null => {
 const SERVER_COPY: Record<string, { text: string; restart?: boolean }> = {
   INVALID_PHONE: { text: "That phone number doesn't look right. Check it and try again." },
   INVALID_CODE: { text: 'Enter the 6-digit code from the SMS.' },
-  CODE_WRONG: { text: 'That code is wrong. Check the SMS and try again.' },
+  CODE_WRONG: { text: wrongCodeCopy() },
   CODE_EXPIRED: { text: 'This code has expired. Request a new one.', restart: true },
   TOO_MANY_ATTEMPTS: { text: 'Too many wrong codes. Request a new code.', restart: true },
-  TOO_MANY_REQUESTS: { text: 'Too many attempts. Wait a while, then try again.' },
-  COOLDOWN: { text: 'Please wait a little before asking for another code.' },
-  DAILY_LIMIT: { text: 'We cannot send codes right now. Try again later.' },
+  TOO_MANY_REQUESTS: { text: throttleCopy() },
+  COOLDOWN: { text: 'Please wait a few seconds before asking for another code.' },
+  DAILY_LIMIT: { text: 'We cannot send codes right now. Please try again in a little while.' },
   OTP_NOT_CONFIGURED: { text: 'Phone sign-in is not switched on yet. Please try again later.' },
   SIGN_IN_FAILED: { text: 'We could not sign you in. Please try again.' },
 };
@@ -78,6 +79,15 @@ async function otpCall(path: 'request' | 'verify', body: Record<string, string>)
   }
   if (res.ok && data.ok === true) return data;
   const errorCode = typeof data.error === 'string' ? data.error : '';
+  const headerWait = Number(res.headers?.get?.('Retry-After'));
+  const wait = typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : Number.isFinite(headerWait) && headerWait > 0 ? headerWait : undefined;
+  // Too many code requests (429 on /request), or too many checks (429 on /verify without a wrong-code lock-out).
+  if (res.status === 429 && errorCode !== 'TOO_MANY_ATTEMPTS') {
+    throw throttledError(path === 'request' ? throttleCopy(wait) : checkThrottleCopy(wait), wait);
+  }
+  if (errorCode === 'CODE_WRONG') {
+    throw new PhoneAuthError(wrongCodeCopy(typeof data.attemptsLeft === 'number' ? data.attemptsLeft : undefined), false, errorCode);
+  }
   const copy = SERVER_COPY[errorCode];
   throw new PhoneAuthError(copy?.text ?? GENERIC, !!copy?.restart, errorCode || undefined);
 }
@@ -144,14 +154,31 @@ const router = createOtpRouter({
   },
 });
 
-/** Sends the 6-digit code by SMS (shop route first; Firebase's own phone sign-in while the shop route is not set up). */
-export async function sendPhoneCode(e164: string): Promise<void> {
-  await router.send(e164);
+const guard = createSendGuard();
+
+/**
+ * Sends the 6-digit code by SMS (shop route first; Firebase's own phone sign-in while the shop route is not set up).
+ * Forgiving: a second tap while sending, or within 5 minutes of a send, does not send again ('reused'). When the
+ * server says "too many requests" but a code went out in the last 10 minutes it returns 'already-sent' instead of
+ * failing. resend: true is for "Resend code" after the countdown: a real new send.
+ */
+export function sendPhoneCode(e164: string, opts: { resend?: boolean } = {}): Promise<SendOutcome> {
+  return guard.send(e164, () => router.send(e164), isThrottleError, opts);
 }
+
+/** Seconds left of the resend countdown for this number (0 when none). */
+export const resendWaitLeft = (e164: string): number => guard.resendWaitLeft(e164, RESEND_SECONDS);
 
 /** Checks the code and signs the phone's account in. Returns the Firebase uid. */
 export async function signInWithPhoneCode(e164: string, code: string): Promise<string> {
-  return router.confirm(e164, code);
+  try {
+    const uid = await router.confirm(e164, code);
+    guard.forget(e164);
+    return uid;
+  } catch (e) {
+    if (e instanceof PhoneAuthError && e.restart) guard.forget(e164);
+    throw e;
+  }
 }
 
 /**
@@ -165,6 +192,7 @@ export async function linkPhoneWithCode(e164: string, code: string): Promise<voi
     const err = e as { message?: string; code?: string };
     throw new PhoneAuthError(err.message || GENERIC, err.code === 'CODE_EXPIRED');
   }
+  guard.forget(e164);
   await getFirebaseAuth().currentUser?.getIdToken(true);
 }
 

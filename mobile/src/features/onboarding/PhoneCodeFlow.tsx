@@ -2,18 +2,21 @@
  * Two steps in one block: the mobile number, then the 6-digit SMS code. `mode="signin"` signs in with the number
  * (app/(auth)/login.tsx); `mode="link"` attaches the number to the signed-in store account (Sign-in and security).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Banner, Button, LinkButton, TextField, SellerColors as C, S } from './kit';
 import {
-  OTP_LENGTH, PhoneAuthError, RESEND_SECONDS, indianE164, linkPhoneWithCode, maskedPhone, otpCodeOf, sendPhoneCode, signInWithPhoneCode,
+  OTP_LENGTH, PhoneAuthError, RESEND_SECONDS, indianE164, linkPhoneWithCode, maskedPhone, otpCodeOf, resendWaitLeft, sendPhoneCode, signInWithPhoneCode,
 } from './phoneAuth';
+import { alreadySentNotice } from './otpGuard';
 
 export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 'link'; onDone: () => void; submitLabel: string }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [e164, setE164] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const sending = useRef(false);
   const [fieldError, setFieldError] = useState('');
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
@@ -24,18 +27,34 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     return () => clearTimeout(t);
   }, [wait]);
 
-  const send = async (number: string) => {
+  const send = async (number: string, resend = false) => {
+    if (sending.current) return; // a second tap while a send is running does nothing
+    sending.current = true;
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await sendPhoneCode(number);
+      const outcome = await sendPhoneCode(number, { resend });
       setE164(number);
-      setWait(RESEND_SECONDS);
+      setWait(outcome === 'sent' ? RESEND_SECONDS : resendWaitLeft(number));
+      if (outcome === 'already-sent') setNotice(alreadySentNotice(maskedPhone(number)));
     } catch (e) {
       setError(e instanceof PhoneAuthError ? e.message : 'We could not send the code. Try again.');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
+  };
+
+  // For a person who already got an SMS: go straight to typing it (no new send).
+  const haveCode = () => {
+    const n = indianE164(phone);
+    if (!n) return setFieldError('Enter your mobile number first, then tap "I already have a code".');
+    setFieldError('');
+    setError('');
+    setNotice('');
+    setE164(n);
+    setWait(resendWaitLeft(n));
   };
 
   const submitPhone = () => {
@@ -52,6 +71,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     setFieldError('');
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       if (mode === 'signin') await signInWithPhoneCode(e164, c);
       else await linkPhoneWithCode(e164, c);
@@ -69,6 +89,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
   return (
     <View>
       {error ? <Banner tone="error" message={error} /> : null}
+      {notice && !error ? <Banner tone="info" message={notice} /> : null}
       {!e164 ? (
         <>
           <TextField
@@ -92,7 +113,10 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
             last
           />
           <View style={st.gap} />
-          <Button label="Send code" onPress={submitPhone} loading={busy} testID="phone-send" />
+          <Button label="Send code" onPress={submitPhone} loading={busy} disabled={busy} testID="phone-send" />
+          <View style={st.row}>
+            <LinkButton label="I already have a code" onPress={haveCode} testID="phone-have-code" />
+          </View>
         </>
       ) : (
         <>
@@ -117,13 +141,14 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
           <View style={st.gap} />
           <Button label={submitLabel} onPress={submitCode} loading={busy} testID="phone-confirm" />
           <View style={st.row}>
-            <LinkButton label={wait > 0 ? `Resend in ${wait}s` : 'Resend code'} onPress={() => (wait > 0 || busy ? undefined : void send(e164))} testID="phone-resend" />
+            <LinkButton label={wait > 0 ? `Resend in ${wait}s` : 'Resend code'} onPress={() => (wait > 0 || busy ? undefined : void send(e164, true))} testID="phone-resend" />
             <LinkButton
               label="Change number"
               onPress={() => {
                 setE164(null);
                 setCode('');
                 setError('');
+                setNotice('');
                 setFieldError('');
               }}
               testID="phone-change"

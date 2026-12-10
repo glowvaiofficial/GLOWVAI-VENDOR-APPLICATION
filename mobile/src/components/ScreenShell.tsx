@@ -23,6 +23,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppHeader, { AppHeaderProps, useHeaderHeight } from './AppHeader';
 import ErrorBoundary from './ErrorBoundary';
+import { useMapLock } from '../features/profile/useMapLock';
 import { Colors, Spacing, Breakpoints, Motion } from '../theme/tokens';
 
 export { default as ErrorBoundary, withErrorBoundary, ErrorFallback } from './ErrorBoundary';
@@ -64,6 +65,7 @@ export default function ScreenShell({
 }: ScreenShellProps) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const mapLocked = useMapLock();
   const enter = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   // A short fade and 8 px rise each time the screen comes into view; none with reduce motion.
   useFocusEffect(
@@ -90,6 +92,7 @@ export default function ScreenShell({
 
   const main = scroll ? (
     <ScrollView
+      scrollEnabled={!mapLocked}
       style={s.flex}
       contentContainerStyle={[s.scrollContent, contentContainerStyle]}
       refreshControl={

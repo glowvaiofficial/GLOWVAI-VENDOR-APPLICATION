@@ -133,11 +133,11 @@ test('defensive fallbacks: area line, earnings and rupee grouping', () => {
   assert.equal(customerAreaLine({} as any), '');
   assert.equal(customerAreaLine({ customer: { area: 'Indiranagar', pincode: '560038' }, distanceKm: 2.44 } as any), 'Indiranagar · 560038 · 2.4 km');
   assert.equal(earningsView({ itemsValue: 1000 }).isNet, false);
-  assert.equal(earningsView({ itemsValue: 1000, earnings: { orderValue: 1000, commissionPct: 10, net: null } }).value, 'Rs 900');
-  assert.equal(earningsView({ itemsValue: 1000, earnings: { orderValue: 1000, commissionPct: 10, net: 850 } }).value, 'Rs 850');
-  assert.equal(formatRupees(123456), 'Rs 1,23,456');
-  assert.equal(formatRupees(999), 'Rs 999');
-  assert.equal(formatRupees(1000), 'Rs 1,000');
+  assert.equal(earningsView({ itemsValue: 1000, earnings: { orderValue: 1000, commissionPct: 10, net: null } }).value, '₹900');
+  assert.equal(earningsView({ itemsValue: 1000, earnings: { orderValue: 1000, commissionPct: 10, net: 850 } }).value, '₹850');
+  assert.equal(formatRupees(123456), '₹1,23,456');
+  assert.equal(formatRupees(999), '₹999');
+  assert.equal(formatRupees(1000), '₹1,000');
 });
 
 test('normalizeOrder: old payload still works, new fields are optional', () => {

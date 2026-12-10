@@ -27,6 +27,24 @@ export class VendorApiError extends Error {
 
 export const NETWORK_ERROR_COPY = "Can't reach GlowVai. Check your internet and try again.";
 
+export const SLOW_ERROR_COPY = 'GlowVai is taking longer than usual to answer. Please try again in a moment.';
+
+/** True when GlowVai's site answers quickly: then a failed call means a slow server, not a phone without internet. */
+async function serverReachable(): Promise<boolean> {
+  try {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+    try {
+      await fetch(`${baseUrl()}/`, { method: 'HEAD', signal: ctrl?.signal });
+      return true;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch {
+    return false;
+  }
+}
+
 export function friendlyError(err: unknown): string {
   if (err instanceof VendorApiError) return err.message;
   return NETWORK_ERROR_COPY;
@@ -140,13 +158,16 @@ export async function vendorFetch<T>(path: string, init: VendorFetchInit = {}, r
   try {
     out = await request(path, init, token);
   } catch {
+    // The internet may be fine and only this answer slow: then there is no "offline" chip and no "check your internet".
+    const up = await serverReachable();
     if (uid) {
       const saved = await readCache<T>(uid, path);
       if (saved) {
-        setConnectionStatus('stale');
+        if (!up) setConnectionStatus('stale');
         return saved.data;
       }
     }
+    if (up) throw new VendorApiError(SLOW_ERROR_COPY, 0, 'SLOW');
     setConnectionStatus('offline');
     throw new VendorApiError(NETWORK_ERROR_COPY, 0, 'NETWORK');
   }

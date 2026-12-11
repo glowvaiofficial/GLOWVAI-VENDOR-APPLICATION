@@ -8,6 +8,7 @@
  * DOCUMENTS_REQUESTED, REJECTED), never while UNDER_REVIEW.
  * While waiting, the status refreshes every 60 seconds when the app is open.
  */
+import { ExistingAccountBanner } from '../../src/features/onboarding/ExistingAccountBanner';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Linking, AppState } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -180,6 +181,7 @@ export default function PendingScreen() {
 
   return (
     <SellerFrame headerRight={<Button label="Sign out" variant="ghost" compact onPress={signOut} />} testID="pending">
+      <ExistingAccountBanner />
       {error ? (
         <Banner tone="warning" title="Couldn’t check for updates" message={`${error} This is the last status we received.`}>
           <View style={{ flexDirection: 'row', marginTop: S.sm }}>

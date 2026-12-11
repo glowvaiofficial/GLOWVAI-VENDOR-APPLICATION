@@ -58,7 +58,7 @@ export interface VendorMe {
 
 export interface MeResponse {
   /** email is '' for a phone-only account and phone is '' for an email-only one; verified = email verified or phone confirmed by SMS. */
-  account: { uid: string; email: string; phone?: string; emailVerified: boolean; verified?: boolean };
+  account: { uid: string; email: string; phone?: string; linkedPhoneLast4?: string; emailVerified: boolean; verified?: boolean };
   vendor: VendorMe;
 }
 

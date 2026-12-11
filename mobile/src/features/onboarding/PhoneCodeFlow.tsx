@@ -7,10 +7,11 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Banner, Button, LinkButton, TextField, SellerColors as C, S } from './kit';
 import {
   OTP_LENGTH, PhoneAuthError, hasPendingCode, indianE164, linkPhoneWithCode, maskedPhone, onAutoReadCode, otpCodeOf, resendSecondsFor, resendWaitLeft, sendPhoneCode, signInWithPhoneCode,
+  LINK_RESEND_SECONDS, hasPendingLinkCode, linkResendWaitLeft, sendLinkCode,
 } from './phoneAuth';
 import { ARRIVAL_HINT, alreadySentNotice, throttleCopy } from './otpGuard';
 
-export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 'link'; onDone: () => void; submitLabel: string }) {
+export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 'link'; onDone: (maskedNumber?: string) => void; submitLabel: string }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [e164, setE164] = useState<string | null>(null);
@@ -29,6 +30,10 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     return () => clearTimeout(t);
   }, [wait]);
 
+  const pending = (n: string) => (mode === 'link' ? hasPendingLinkCode(n) : hasPendingCode(n));
+  const resendSecs = (n: string) => (mode === 'link' ? LINK_RESEND_SECONDS : resendSecondsFor(n));
+  const waitLeft = (n: string) => (mode === 'link' ? linkResendWaitLeft(n) : resendWaitLeft(n));
+
   const send = async (number: string, resend = false) => {
     if (sending.current) return; // a second tap while a send is running does nothing
     sending.current = true;
@@ -37,10 +42,10 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     setError('');
     setNotice('');
     try {
-      const outcome = await sendPhoneCode(number, { resend });
-      if (outcome === 'already-sent' && !hasPendingCode(number)) throw new PhoneAuthError(throttleCopy());
+      const outcome = mode === 'link' ? await sendLinkCode(number, { resend }) : await sendPhoneCode(number, { resend });
+      if (outcome === 'already-sent' && !pending(number)) throw new PhoneAuthError(throttleCopy());
       setE164(number);
-      setWait(outcome === 'sent' ? resendSecondsFor(number) : resendWaitLeft(number));
+      setWait(outcome === 'sent' ? resendSecs(number) : waitLeft(number));
       if (outcome === 'already-sent') setNotice(alreadySentNotice(maskedPhone(number)));
       const early = earlyRead.current;
       earlyRead.current = null;
@@ -66,7 +71,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     setError('');
     setNotice('');
     setE164(n);
-    setWait(resendWaitLeft(n));
+    setWait(waitLeft(n));
   };
 
   const submitPhone = () => {
@@ -85,7 +90,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
     try {
       if (mode === 'signin') await signInWithPhoneCode(number, c);
       else await linkPhoneWithCode(number, c);
-      onDone();
+      onDone(maskedPhone(number));
     } catch (e) {
       setError(e instanceof PhoneAuthError ? e.message : 'We could not check the code. Try again.');
       if (e instanceof PhoneAuthError && e.restart) {
@@ -183,7 +188,7 @@ export function PhoneCodeFlow({ mode, onDone, submitLabel }: { mode: 'signin' | 
               testID="phone-change"
             />
           </View>
-          {busy || hasPendingCode(e164) ? <Text style={st.note}>{ARRIVAL_HINT}</Text> : null}
+          {busy || pending(e164) ? <Text style={st.note}>{ARRIVAL_HINT}</Text> : null}
           <Text style={st.note}>The code is valid for a few minutes. Never share it with anyone.</Text>
         </>
       )}

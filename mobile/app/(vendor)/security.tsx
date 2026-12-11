@@ -10,6 +10,7 @@ import ScreenShell from '../../src/components/ScreenShell';
 import { Button, Card, InfoRow, Pill, SectionLabel, page } from '../../src/features/money/ui';
 import { Banner, PasswordField, TextField } from '../../src/features/onboarding/kit';
 import { PhoneCodeFlow } from '../../src/features/onboarding/PhoneCodeFlow';
+import { LINK_COPY } from '../../src/features/onboarding/partnerLinkRules';
 import { linkEmailPassword } from '../../src/features/onboarding/phoneAuth';
 import { authErrorCode, authErrorMessage, changePassword, sendReset } from '../../src/features/onboarding/auth';
 import { PASSWORD_MIN, validateEmail, validateNewPassword } from '../../src/features/onboarding/validation';
@@ -25,7 +26,11 @@ export default function SecurityScreen() {
   const { user } = useAuthUser();
   const { me, refresh } = useVendorMe();
   const email = user?.email ?? me?.account.email ?? '';
-  const phone = me?.account.phone ?? user?.phoneNumber ?? '';
+  const [linkedMask, setLinkedMask] = useState('');
+  const [phoneNotice, setPhoneNotice] = useState('');
+  // The server sends "" for an email account, so use || (not ??). linkedPhoneLast4 is a number linked through the partner link.
+  const linkedFromServer = me?.account.linkedPhoneLast4 ? `+91 ******${me.account.linkedPhoneLast4}` : '';
+  const phone = me?.account.phone || user?.phoneNumber || linkedFromServer || linkedMask;
   const [linkEmail, setLinkEmail] = useState('');
   const [linkPassword, setLinkPassword] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
@@ -116,6 +121,7 @@ export default function SecurityScreen() {
   return (
     <ScreenShell header={{ title: 'Sign-in and security', showBack: true }} backgroundColor={Colors.canvas} keyboardAvoiding>
       <View style={page.body}>
+        {phoneNotice ? <Banner tone="success" message={phoneNotice} /> : null}
         <SectionLabel>Your account</SectionLabel>
         <Card padded={false}>
           <InfoRow label="Mobile number used to sign in" value={phone || 'Not linked'} muted={!phone} right={phone ? <Pill label="Verified" tone="success" /> : undefined} />
@@ -134,7 +140,12 @@ export default function SecurityScreen() {
             <Card>
               <Text style={s.body}>Add a mobile number so the same store opens with an SMS code, here and on the website.</Text>
               <View style={{ height: Spacing.md }} />
-              <PhoneCodeFlow mode="link" submitLabel="Link this number" onDone={() => void refresh()} />
+              <PhoneCodeFlow mode="link" submitLabel="Link this number" onDone={m => {
+                  setLinkedMask(m ?? 'Linked');
+                  setPhoneNotice(LINK_COPY.SUCCESS);
+                  void refresh();
+                }}
+              />
             </Card>
           </>
         ) : null}

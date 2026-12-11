@@ -28,7 +28,9 @@ export default function SecurityScreen() {
   const email = user?.email ?? me?.account.email ?? '';
   const [linkedMask, setLinkedMask] = useState('');
   const [phoneNotice, setPhoneNotice] = useState('');
-  const phone = me?.account.phone ?? user?.phoneNumber ?? linkedMask;
+  // The server sends "" for an email account, so use || (not ??). linkedPhoneLast4 is a number linked through the partner link.
+  const linkedFromServer = me?.account.linkedPhoneLast4 ? `+91 ******${me.account.linkedPhoneLast4}` : '';
+  const phone = me?.account.phone || user?.phoneNumber || linkedFromServer || linkedMask;
   const [linkEmail, setLinkEmail] = useState('');
   const [linkPassword, setLinkPassword] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);

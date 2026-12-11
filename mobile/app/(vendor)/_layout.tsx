@@ -26,6 +26,7 @@ import { Colors, Breakpoints, Spacing } from '../../src/theme/tokens';
 import { FontFamily } from '../../src/theme/typography';
 import { IncomingOfferHost, configureSync, stopSync } from '../../src/features/orders';
 import { PrimaryButton } from '../../src/ui/orderKit';
+import { enableOrderUpdates } from '../../src/features/notifications/pushRegistration';
 
 const LOGIN_ROUTE = '/(auth)/login';
 const STATUS_ROUTE = '/(onboarding)/pending';
@@ -122,6 +123,16 @@ function useApprovedVendorGate() {
       canOperate: allowed && !!v?.canOperate,
       online: allowed && !!v?.canOperate && !!v?.isOnline,
     });
+  }, [auth, me]);
+
+  // New offers reach a closed app only through push, so an approved store saves this phone's push address once per start
+  // (asking for notification permission if it was never asked). A refusal or failure is silent; Notifications can retry it.
+  const pushRegistered = useRef(false);
+  useEffect(() => {
+    const approved = auth.kind === 'user' && !!me && me.account.uid === auth.uid && !!me.vendor && APPROVED.includes(me.vendor.state);
+    if (!approved || pushRegistered.current) return;
+    pushRegistered.current = true;
+    void enableOrderUpdates().catch(() => undefined);
   }, [auth, me]);
 
   const retry = () => {

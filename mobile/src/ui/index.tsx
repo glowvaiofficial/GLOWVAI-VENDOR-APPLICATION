@@ -415,17 +415,9 @@ export function Toast({ text, bottom = Spacing.lg }: { text: string | null; bott
 }
 
 // ConnectionChip
-/** A small header chip shown only when GlowVai cannot be reached; replaces red banners. Renders nothing while online. */
+/** The connection chip is retired: a failed action shows its own message, and nothing says "Offline" or "Slow" in the header. */
 export function ConnectionChip() {
-  const status = useConnectionStatus();
-  if (status === 'online') return null;
-  const label = status === 'stale' ? 'Saved data' : 'Offline';
-  return (
-    <View style={ui.connChip} accessibilityLabel={status === 'stale' ? 'No connection. Showing saved data.' : 'No connection'}>
-      <Ionicons name="cloud-offline-outline" size={14} color={Colors.textSecondary} />
-      <Text style={ui.connText}>{label}</Text>
-    </View>
-  );
+  return null;
 }
 
 export const ui = StyleSheet.create({

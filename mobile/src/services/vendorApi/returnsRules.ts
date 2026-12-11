@@ -119,7 +119,7 @@ export function itemLine(item: ReturnItem): string {
 /** A short reference for an order id, for example "#A1B2C3". */
 export function orderRef(orderId: string): string {
   const id = orderId.replace(/[^A-Za-z0-9]/g, '');
-  return id ? `#${id.slice(-6).toUpperCase()}` : 'Order';
+  return id || 'Order';
 }
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[]): T | null =>

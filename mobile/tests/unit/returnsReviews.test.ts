@@ -52,7 +52,7 @@ test('status, type and reason labels and tones', () => {
   assert.equal(reasonLabel('NOT_AS_DESCRIBED'), 'Not as described');
   assert.equal(reasonLabel('NO_LONGER_NEEDED'), 'Customer changed their mind');
   assert.equal(itemLine({ productId: 'p', title: 'Face wash', quantity: 2 }), '2 x Face wash');
-  assert.equal(orderRef('abc-123def'), '#123DEF');
+  assert.equal(orderRef('GV-261204-6E8228'), 'GV-261204-6E8228');
 });
 
 test('returns parsing tolerates missing and odd fields', () => {

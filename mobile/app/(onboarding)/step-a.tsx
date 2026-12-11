@@ -4,11 +4,12 @@
  * Saved on this device as a draft; nothing is sent until step 4.
  */
 import { ExistingAccountBanner } from '../../src/features/onboarding/ExistingAccountBanner';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import RealInteractiveMap from '../../src/components/RealInteractiveMap';
+import RealInteractiveMap, { type MapPickerProps } from '../../src/components/RealInteractiveMap';
+import { fillUntouched } from '../../src/features/profile/placeLookup';
 import {
   SellerFrame,
   Section,
@@ -55,7 +56,7 @@ import { FontFamily } from '../../src/theme/typography';
 
 const MERIDIEMS = ['AM', 'PM'] as const;
 // The map picker is a web page in an iframe; the phone apps have no map yet, so the pin is optional.
-const MAP_AVAILABLE = Platform.OS === 'web';
+const MAP_AVAILABLE = Platform.OS !== 'web';
 
 const LABELS: [string, string][] = [
   ['storeName', 'store name'],
@@ -224,18 +225,24 @@ export default function StepA() {
     }
   };
 
-  const onMapSelect = useCallback(
-    (loc: { latitude: number; longitude: number; locality?: string; city?: string; pinCode?: string }) => {
-      setLatitude(Number(loc.latitude.toFixed(6)));
-      setLongitude(Number(loc.longitude.toFixed(6)));
-      // Only fill fields the vendor hasn't typed yet.
-      if (loc.locality) setLocality(v => v || loc.locality!);
-      if (loc.city) setCity(v => v || loc.city!);
-      if (loc.pinCode && /^[1-9]\d{5}$/.test(loc.pinCode)) setPincode(v => v || loc.pinCode!);
-      setSaveState('idle');
-    },
-    [],
-  );
+  // The latest typed values, so a late address answer never overwrites what the vendor has typed since.
+  const fieldsRef = useRef({ address: '', locality: '', city: '', state: '', pincode: '' });
+  fieldsRef.current = { address, locality, city, state: stateName, pincode };
+
+  const onMapSelect = useCallback<MapPickerProps['onLocationSelect']>(loc => {
+    setLatitude(Number(loc.latitude.toFixed(6)));
+    setLongitude(Number(loc.longitude.toFixed(6)));
+    // Only fill fields the vendor hasn't typed yet.
+    if (loc.place) {
+      const fill = fillUntouched(fieldsRef.current, loc.place);
+      if (fill.address) setAddress(fill.address);
+      if (fill.locality) setLocality(fill.locality);
+      if (fill.city) setCity(fill.city);
+      if (fill.state) setStateName(fill.state);
+      if (fill.pincode) setPincode(fill.pincode);
+    }
+    setSaveState('idle');
+  }, []);
 
   const signOut = async () => {
     await signOutVendor();
@@ -415,7 +422,7 @@ export default function StepA() {
               </View>
             )}
             <Text style={[st.helper, { marginTop: S.sm, marginBottom: 0 }, pinned && { color: C.successText }]}>
-              {pinned ? 'Pin added. Search, tap or drag on the map to move it.' : mapOpen ? 'Search, tap the map or drag the pin to your shop.' : 'No pin added yet.'}
+              {pinned ? 'Pin added. Move the map to adjust it.' : mapOpen ? 'Move the map so the pin sits on your shop entrance.' : 'No pin added yet.'}
             </Text>
           </View>
         ) : null}

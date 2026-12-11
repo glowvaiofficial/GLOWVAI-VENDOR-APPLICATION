@@ -1,13 +1,15 @@
 /**
  * Set my store location (parity with the website Profile): explains why GlowVai needs the position, asks for location
- * permission, reads the phone's position, shows the coordinates with an "Open in Maps" link to check them, and saves
- * with PATCH /api/vendor/profile { coordinates }.
+ * permission, reads the phone's position, then shows a Google map with a fixed centre pin: the vendor moves the map to
+ * put the pin on the shop door, the app shows the address the server finds there (GET /api/shop/places/reverse), and
+ * saves with PATCH /api/vendor/profile { coordinates }.
  * File: mobile/app/(vendor)/store-location.tsx
  */
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import ScreenShell from '../../src/components/ScreenShell';
+import RealInteractiveMap from '../../src/components/RealInteractiveMap';
 import StoreMap from '../../src/components/StoreMap';
 import { Button, Card, EmptyState, SectionTitle, Toast, useToast } from '../../src/ui';
 import { LOCKED_COPY, formatCoordinates, isLocked, mapsUrl, validCoordinates, type Coordinates } from '../../src/features/profile/storeSettings';
@@ -79,6 +81,10 @@ export default function StoreLocationScreen() {
 
   const save = async () => {
     if (!found) return;
+    if (!validCoordinates(found)) {
+      setProblem('That position does not look like a place in India. Move the map and try again.');
+      return;
+    }
     setPhase('saving');
     setProblem(null);
     try {
@@ -113,6 +119,19 @@ export default function StoreLocationScreen() {
                 {formatCoordinates(saved)}
               </Text>
               <Button label="Open in Maps" icon="map-outline" variant="secondary" compact onPress={() => void Linking.openURL(mapsUrl(saved))} />
+              {!locked ? (
+                <Button
+                  label="Move the pin on the map"
+                  icon="pin-outline"
+                  variant="secondary"
+                  compact
+                  onPress={() => {
+                    setProblem(null);
+                    setFound(saved);
+                    setPhase('confirm');
+                  }}
+                />
+              ) : null}
             </>
           ) : null}
           {!saved ? (
@@ -131,11 +150,19 @@ export default function StoreLocationScreen() {
             <SectionTitle title={confirming ? 'Confirm this position' : 'Use my current location'} />
             {confirming ? (
               <>
-                {found ? <StoreMap coordinates={found} /> : null}
+                {found ? (
+                  <RealInteractiveMap
+                    latitude={found.latitude}
+                    longitude={found.longitude}
+                    shopName={app?.storeName}
+                    height={300}
+                    onLocationSelect={loc => setFound({ latitude: loc.latitude, longitude: loc.longitude })}
+                  />
+                ) : null}
                 <Text style={s.coords} accessibilityLabel={`New coordinates ${found ? formatCoordinates(found) : ''}`}>
                   {found ? formatCoordinates(found) : ''}
                 </Text>
-                <Text style={s.text}>Check the pin in Maps. It should be at your shop door. Then save it.</Text>
+                <Text style={s.text}>Move the map so the pin sits at your shop door. Then save it.</Text>
                 {found ? <Button label="Open in Maps" icon="map-outline" variant="secondary" compact onPress={() => void Linking.openURL(mapsUrl(found))} /> : null}
                 <Button label="Save this location" onPress={save} loading={phase === 'saving'} />
                 <Button label="Try again" variant="ghost" compact disabled={busy} onPress={locate} />

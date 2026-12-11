@@ -116,9 +116,9 @@ export function itemLine(item: ReturnItem): string {
   return `${item.quantity} x ${item.title}`;
 }
 
-/** A short reference for an order id, for example "#A1B2C3". */
+/** The order reference as the Orders list shows it, for example "GV-261204-6E8228". */
 export function orderRef(orderId: string): string {
-  const id = orderId.replace(/[^A-Za-z0-9]/g, '');
+  const id = orderId.trim().slice(0, 40);
   return id || 'Order';
 }
 

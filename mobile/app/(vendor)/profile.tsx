@@ -29,15 +29,15 @@ import { TypeScale } from '../../src/theme/typography';
 
 const NOT_ADDED = 'Not added';
 
-/** Features GlowVai has not connected yet. Each opens a tidy "Not available yet" card, so no route is a dead end. */
+/** More features. Returns and Ratings and reviews are live; the rest are not connected yet and open a tidy "Not available yet" card, so no route is a dead end. */
 const COMING_LATER = [
   { label: 'Returns', icon: 'return-down-back-outline', route: '/(vendor)/returns' },
   { label: 'Ratings and reviews', icon: 'star-outline', route: '/(vendor)/reviews' },
-  { label: 'Promotions', icon: 'pricetag-outline', route: '/(vendor)/promotions' },
-  { label: 'Stock suggestions', icon: 'bulb-outline', route: '/(vendor)/recommended-skus' },
-  { label: 'Purchase orders', icon: 'cart-outline', route: '/(vendor)/procurement' },
-  { label: 'Team', icon: 'people-outline', route: '/(vendor)/team' },
-  { label: 'Stores', icon: 'storefront-outline', route: '/(vendor)/multi-store' },
+  { label: 'Promotions', icon: 'pricetag-outline', route: '/(vendor)/promotions', detail: 'Coming later' },
+  { label: 'Stock suggestions', icon: 'bulb-outline', route: '/(vendor)/recommended-skus', detail: 'Coming later' },
+  { label: 'Purchase orders', icon: 'cart-outline', route: '/(vendor)/procurement', detail: 'Coming later' },
+  { label: 'Team', icon: 'people-outline', route: '/(vendor)/team', detail: 'Coming later' },
+  { label: 'Stores', icon: 'storefront-outline', route: '/(vendor)/multi-store', detail: 'Coming later' },
 ] as const;
 
 export default function ProfileScreen() {
@@ -167,7 +167,7 @@ export default function ProfileScreen() {
               key={item.route}
               label={item.label}
               icon={item.icon}
-              detail="Coming later"
+              detail={'detail' in item ? item.detail : undefined}
               onPress={() => router.push(item.route as never)}
               last={i === COMING_LATER.length - 1}
             />

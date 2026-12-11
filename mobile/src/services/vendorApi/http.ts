@@ -162,7 +162,10 @@ export async function vendorFetch<T>(path: string, init: VendorFetchInit = {}, r
   let out: { res: Response; data: Record<string, unknown> | null };
   try {
     out = await request(path, init, token);
-  } catch {
+  } catch (netErr) {
+    // The short reason (the error's name and the first words of its message, never a URL or a token) so a failure can be
+    // told apart: a dead connection, a refused TLS handshake, a DNS failure or a timeout.
+    const reason = netErr instanceof Error ? `${netErr.name}: ${netErr.message}`.replace(/https?:\/\/\S+/g, '').slice(0, 60) : 'unknown';
     // The internet may be fine and only this answer slow: then there is no "offline" chip and no "check your internet".
     const up = await serverReachable();
     if (uid) {
@@ -174,7 +177,7 @@ export async function vendorFetch<T>(path: string, init: VendorFetchInit = {}, r
     }
     if (up) throw new VendorApiError(SLOW_ERROR_COPY, 0, 'SLOW');
     setConnectionStatus('offline');
-    throw new VendorApiError(NETWORK_ERROR_COPY, 0, 'NETWORK');
+    throw new VendorApiError(`${NETWORK_ERROR_COPY} (${reason})`, 0, 'NETWORK');
   }
   const { res, data } = out;
   if (res.status === 401 && !retried) return vendorFetch<T>(path, init, true);

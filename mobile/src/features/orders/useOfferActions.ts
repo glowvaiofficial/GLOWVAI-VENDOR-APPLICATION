@@ -11,6 +11,7 @@ import { invalidateInventory, loadInventory } from '../catalog/inventory';
 import { soundService } from '../../services/sound';
 import { withTimeout } from './model';
 import { refreshOrdersNow } from './sync';
+import { isMineNow, orderReached } from './confirmAfterDrop';
 
 const REQUEST_TIMEOUT_MS = 20_000;
 
@@ -75,10 +76,22 @@ export function useOfferActions(order: Order, onInteract?: () => void) {
           setPhase('idle');
           break;
         case 'TIMEOUT':
-          setError('GlowVai did not answer in time. Check Orders before trying again: the order may already be yours.');
-          void refreshOrdersNow({ full: true });
-          setPhase('idle');
+        case 'NETWORK': {
+          setError('Checking with GlowVai. The order may already be yours.');
+          const mine = await orderReached(orderId, isMineNow);
+          if (!mounted.current) return;
+          if (mine) {
+            setError('');
+            invalidateInventory();
+            void loadInventory(true);
+            soundService.playSuccessDing();
+            setPhase('accepted');
+          } else {
+            setError(code === 'TIMEOUT' ? 'GlowVai did not answer in time. Try again.' : friendlyError(err));
+            setPhase('idle');
+          }
           break;
+        }
         default:
           setError(friendlyError(err));
           setPhase('idle');

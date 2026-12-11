@@ -20,12 +20,15 @@ import {
 } from 'firebase/auth';
 import { CLIENT_HEADERS, ENV } from '../../config/env';
 import { getFirebaseAuth } from '../../config/firebase';
-import { vendorFetch } from '../../services/vendorApi/http';
 import { NATIVE_ID_TTL_MS, nativeAuthModule, sendNativeCode } from './nativePhoneSend';
-import { PhoneAuthError, createOtpRouter, isThrottleError, throttledError } from './phoneOtpRouting';
+import { NOT_SWITCHED_ON, PhoneAuthError, createOtpRouter, firebasePhoneError, isThrottleError, throttledError } from './phoneOtpRouting';
+import { LINK_COPY, existingAccountHintFor, linkErrorCopy, parseSessionResponse, setExistingAccountHint } from './partnerLinkRules';
 import { RESEND_SECONDS_FIREBASE, RESEND_SECONDS_SHOP, checkThrottleCopy, createSendGuard, throttleCopy, wrongCodeCopy, type SendOutcome } from './otpGuard';
 
 export { PhoneAuthError };
+
+/** The masked email of an existing store account that uses this phone applicant's number (null when none or unknown). */
+export const getExistingAccountHint = (): string | null => existingAccountHintFor(getFirebaseAuth().currentUser?.uid);
 
 export const RESEND_SECONDS = RESEND_SECONDS_SHOP;
 export const OTP_LENGTH = 6;
@@ -201,7 +204,7 @@ export async function signInWithPhoneCode(e164: string, code: string): Promise<s
   try {
     const uid = await router.confirm(e164, code);
     guard.forget(e164);
-    return uid;
+    return await resolvePartnerSession(uid);
   } catch (e) {
     if (e instanceof PhoneAuthError && e.restart) guard.forget(e164);
     throw e;
@@ -209,18 +212,134 @@ export async function signInWithPhoneCode(e164: string, code: string): Promise<s
 }
 
 /**
- * Attaches a phone number to the signed-in account (the code came from sendPhoneCode). The same store then opens with
- * that number on the website too. Refused when another GlowVai account already uses the number.
+ * After a phone sign-in: asks the server whether this phone is linked to an email account. If so, the session becomes
+ * that email account (custom token). If not, remembers the masked email of an application with this contact number.
+ * Every failure is silent: the phone sign-in stands as it is today. Returns the uid of the session that is now active.
+ */
+async function resolvePartnerSession(uid: string): Promise<string> {
+  try {
+    const auth = getFirebaseAuth();
+    const user = auth.currentUser;
+    if (!user || user.uid !== uid) return uid;
+    setExistingAccountHint(uid, null);
+    const phoneIdToken = await user.getIdToken();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+    let res: Response;
+    try {
+      res = await fetch(`${ENV.apiUrl.replace(/\/+$/, '')}/api/partner-link/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS },
+        body: JSON.stringify({ role: 'vendor', phoneIdToken }),
+        signal: ctrl?.signal,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    let data: unknown = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    const out = parseSessionResponse(res.status, data);
+    if (out.kind === 'linked') {
+      const cred = await signInWithCustomToken(auth, out.customToken);
+      return cred.user.uid;
+    }
+    if (out.kind === 'not-linked') setExistingAccountHint(uid, out.maskedEmail);
+  } catch {
+    // Never block sign-in.
+  }
+  return uid;
+}
+
+// Linking a number to the signed-in email account: the NATIVE SDK sends the SMS; only its verification id is kept (in
+// memory). The server checks the typed code with Firebase itself, so the app never signs in with the phone credential.
+const linkGuard = createSendGuard();
+let linkSendFor: string | null = null;
+let linkPending: { e164: string; verificationId: string; at: number } | null = null;
+
+/** Sends the link code by SMS through the native SDK. Same forgiving outcomes as sendPhoneCode. */
+export function sendLinkCode(e164: string, opts: { resend?: boolean } = {}): Promise<SendOutcome> {
+  return linkGuard.send(
+    e164,
+    async () => {
+      linkPending = null;
+      linkSendFor = e164;
+      const na = nativeAuthModule();
+      if (!na) throw new PhoneAuthError(NOT_SWITCHED_ON);
+      try {
+        const id = await sendNativeCode(
+          na,
+          e164,
+          30000,
+          read => {
+            if (linkSendFor !== e164) return;
+            linkPending = { e164, verificationId: read.verificationId, at: Date.now() };
+            autoReadListeners.forEach(l => l(e164, read.code));
+          },
+          !!opts.resend,
+        );
+        linkPending = { e164, verificationId: id, at: Date.now() };
+      } catch (e) {
+        throw e instanceof PhoneAuthError ? e : firebasePhoneError(e);
+      }
+    },
+    isThrottleError,
+    opts,
+  );
+}
+
+export const hasPendingLinkCode = (e164: string): boolean => linkGuard.hasPending(e164);
+export const linkResendWaitLeft = (e164: string): number => linkGuard.resendWaitLeft(e164, RESEND_SECONDS_FIREBASE);
+export const LINK_RESEND_SECONDS = RESEND_SECONDS_FIREBASE;
+
+/**
+ * Attaches the phone number to the signed-in email account (POST /api/partner-link/link). The same store then opens
+ * with that number too. Refused when another GlowVai account already uses the number.
  */
 export async function linkPhoneWithCode(e164: string, code: string): Promise<void> {
+  if (linkPending && linkPending.e164 === e164 && Date.now() - linkPending.at > NATIVE_ID_TTL_MS) linkPending = null;
+  if (!linkPending || linkPending.e164 !== e164) throw new PhoneAuthError(LINK_COPY.CODE_EXPIRED, true, 'CODE_EXPIRED');
+  const user = getFirebaseAuth().currentUser;
+  if (!user) throw new PhoneAuthError(LINK_COPY.GENERIC);
+  let res: Response;
   try {
-    await vendorFetch('/api/vendor/link-phone', { method: 'POST', body: { phone: e164, code } });
-  } catch (e) {
-    const err = e as { message?: string; code?: string };
-    throw new PhoneAuthError(err.message || GENERIC, err.code === 'CODE_EXPIRED');
+    const token = await user.getIdToken();
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+    try {
+      res = await fetch(`${ENV.apiUrl.replace(/\/+$/, '')}/api/partner-link/link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS, Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ role: 'vendor', sessionInfo: linkPending.verificationId, code }),
+        signal: ctrl?.signal,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch {
+    throw new PhoneAuthError(LINK_COPY.OFFLINE);
   }
-  guard.forget(e164);
-  await getFirebaseAuth().currentUser?.getIdToken(true);
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = {};
+  }
+  if (!res.ok || data.ok !== true) {
+    const copy = linkErrorCopy(res.status, typeof data.error === 'string' ? data.error : '');
+    throw new PhoneAuthError(copy.text, copy.restart, typeof data.error === 'string' ? data.error : undefined);
+  }
+  linkPending = null;
+  linkSendFor = null;
+  linkGuard.forget(e164);
+  try {
+    await user.getIdToken(true);
+  } catch {
+    // The number is linked either way.
+  }
 }
 
 /** Attaches an email + password to the signed-in (phone) account, and sends the verification link. */

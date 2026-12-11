@@ -3,6 +3,7 @@
  * state and pincode, the pincodes the store delivers to, and opening hours (stored 24-hour).
  * Saved on this device as a draft; nothing is sent until step 4.
  */
+import { ExistingAccountBanner } from '../../src/features/onboarding/ExistingAccountBanner';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -268,6 +269,7 @@ export default function StepA() {
       }
       testID="step-a"
     >
+      <ExistingAccountBanner />
       {restored === 'draft' ? <Banner tone="info" message="We restored the draft saved on this device." /> : null}
       {restored === 'server' ? (
         <Banner tone="info" message="We filled in the details you submitted before. Check them, change what is needed, then continue." />

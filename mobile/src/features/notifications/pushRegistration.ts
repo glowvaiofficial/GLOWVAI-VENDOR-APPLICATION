@@ -66,6 +66,19 @@ export async function enableOrderUpdates(): Promise<EnableOutcome> {
     const permission = current.granted ? current : await Notifications.requestPermissionsAsync();
     if (!permission.granted) return { kind: 'denied' };
 
+    // On Android the phone's own Firebase token is delivered by the server directly; an Expo token needs a push key
+    // that is not set up for this app, so it is only the fallback.
+    if (Platform.OS === 'android') {
+      try {
+        const native = await Notifications.getDevicePushTokenAsync();
+        if (typeof native.data === 'string' && native.data.length >= 20 && !native.data.startsWith('Expo')) {
+          await registerVendorPushToken({ token: native.data, tokenType: 'FCM' });
+          return { kind: 'registered' };
+        }
+      } catch (err) {
+        if (err instanceof VendorApiError) throw err;
+      }
+    }
     if (!projectId) {
       // No EAS project id in this build: use the phone's own FCM token (the shop sends vendor offers to FCM tokens too).
       if (Platform.OS !== 'android') return { kind: 'not-set-up' };

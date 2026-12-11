@@ -5,6 +5,7 @@
  * Nothing here changes an order: GlowVai assigns the rider and records the pickup.
  * File: mobile/app/(vendor)/ready-pickup.tsx
  */
+import { isReadyOrLater, orderReached } from '../../src/features/orders/confirmAfterDrop';
 import { useConnectionStatus } from '../../src/services/connection';
 import { loadFailureCopy } from '../../src/services/failureCopy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -67,10 +68,15 @@ export default function ReadyForPickupScreen() {
       const code = err instanceof VendorApiError ? err.code : '';
       if (code === 'ORDER_CANCELLED') {
         void refreshOrdersNow({ full: true });
-      } else if (err instanceof Error && err.name === 'TimeoutError') {
-        // The answer may have been lost: look at the order again instead of guessing.
-        setReadyError('GlowVai did not answer in time. Check the order status, then press the button again if it is still Packed.');
-        void refreshOrdersNow();
+      } else if (!(err instanceof VendorApiError) || code === 'NETWORK' || code === 'TIMEOUT') {
+        // The answer may have been lost on a weak connection: look at the order again instead of guessing.
+        setReadyError('Checking with GlowVai. The order may already be ready.');
+        if (await orderReached(focus.orderId, isReadyOrLater)) {
+          setReadyError('');
+          soundService.playSuccessDing();
+        } else {
+          setReadyError(err instanceof Error && err.name === 'TimeoutError' ? 'GlowVai did not answer in time. Try again.' : friendlyError(err));
+        }
       } else {
         if (code === 'INVALID_STATE') void refreshOrdersNow();
         setReadyError(friendlyError(err));

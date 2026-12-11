@@ -6,6 +6,7 @@
  * Ticks are kept on this phone until then.
  * File: mobile/app/(vendor)/pack-order.tsx
  */
+import { isPackedOrLater, orderReached } from '../../src/features/orders/confirmAfterDrop';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -99,9 +100,17 @@ export default function PackOrderScreen() {
       if (code === 'ORDER_CANCELLED') {
         setCancelled(true);
         void refreshOrdersNow({ full: true });
-      } else if (err instanceof Error && err.name === 'TimeoutError') {
-        setPackError('GlowVai did not answer in time. Check the order status before trying again.');
-        void refreshOrdersNow();
+      } else if (!(err instanceof VendorApiError) || code === 'NETWORK' || code === 'TIMEOUT') {
+        // The answer may have been lost on a weak connection: look at the order before asking to try again.
+        setPackError('Checking with GlowVai. The order may already be packed.');
+        if (await orderReached(order.orderId, isPackedOrLater)) {
+          setPackError('');
+          AsyncStorage.removeItem(ticksKey(order.orderId)).catch(() => {});
+          soundService.playSuccessDing();
+          router.replace({ pathname: '/(vendor)/ready-pickup', params: { orderId: order.orderId } } as never);
+        } else {
+          setPackError(err instanceof Error && err.name === 'TimeoutError' ? 'GlowVai did not answer in time. Try again.' : friendlyError(err));
+        }
       } else {
         setPackError(friendlyError(err));
       }

@@ -70,8 +70,11 @@ export function firebasePhoneError(e: unknown): PhoneAuthError {
       return new PhoneAuthError('We cannot send codes right now. Please try again in a little while.');
     case 'auth/network-request-failed':
       return new PhoneAuthError(OFFLINE);
-    default:
-      return new PhoneAuthError(GENERIC);
+    default: {
+      // The short code lets support see which Firebase refusal this was (for example internal-error or unknown).
+      const code = firebaseErrorCode(e).replace(/^auth\//, '');
+      return new PhoneAuthError(code ? `Something went wrong (${code}). Please try again.` : GENERIC);
+    }
   }
 }
 

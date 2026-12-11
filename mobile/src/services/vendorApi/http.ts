@@ -110,7 +110,9 @@ export interface VendorFetchInit {
 async function request(path: string, init: VendorFetchInit, token: string): Promise<{ res: Response; data: Record<string, unknown> | null }> {
   const method = init.method ?? 'GET';
   const canRetry = init.retry ?? method === 'GET';
-  const attempts = canRetry ? MAX_RETRIES + 1 : 1;
+  // A write is tried a second time only when the connection itself failed straight away (a dead socket left from before the
+  // app was in the background): the request never reached GlowVai, so repeating it cannot do anything twice.
+  const attempts = canRetry ? MAX_RETRIES + 1 : 2;
   let lastErr: unknown = null;
   for (let i = 0; i < attempts; i++) {
     try {
@@ -123,7 +125,7 @@ async function request(path: string, init: VendorFetchInit, token: string): Prom
         },
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       });
-      if (i < attempts - 1 && (res.status === 429 || res.status >= 500)) {
+      if (canRetry && i < attempts - 1 && (res.status === 429 || res.status >= 500)) {
         await sleep(retryAfterMs(res) ?? backoff(i));
         continue;
       }
@@ -136,7 +138,10 @@ async function request(path: string, init: VendorFetchInit, token: string): Prom
       return { res, data };
     } catch (err) {
       lastErr = err;
-      if (i < attempts - 1) await sleep(backoff(i));
+      const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      // A write that timed out may have reached GlowVai: do not repeat it.
+      if (!canRetry && timedOut) break;
+      if (i < attempts - 1) await sleep(canRetry ? backoff(i) : 300);
     }
   }
   throw lastErr ?? new Error('network');

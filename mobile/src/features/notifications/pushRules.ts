@@ -18,6 +18,19 @@ export const ORDER_UPDATES_CHANNEL = {
   lightColor: '#0057FB', // Colors.primary; a literal because this file must load in Node tests without the theme
 } as const;
 
+/**
+ * The channel for a new order: maximum importance (pops up over other apps), the phone's default sound and a long, strong
+ * vibration. Android keeps a channel's settings once it exists, so a stronger pattern needs a new id.
+ */
+export const NEW_ORDER_CHANNEL = {
+  id: 'new-orders',
+  name: 'New orders',
+  description: 'A new order is waiting for your store',
+  importance: 5,
+  vibrationPattern: [0, 700, 300, 700, 300, 700],
+  lightColor: '#0057FB',
+} as const;
+
 /** The token kinds the shop server accepts on POST /api/shop/notifications/token. */
 export type PushTokenType = 'EXPO' | 'FCM';
 

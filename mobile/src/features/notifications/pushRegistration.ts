@@ -11,6 +11,7 @@ import { registerVendorPushToken } from '../../services/vendorApi/push';
 import {
   easProjectIdFrom,
   isExpoPushToken,
+  NEW_ORDER_CHANNEL,
   ORDER_UPDATES_CHANNEL,
   tokenRegistrationBody,
   type EnableOutcome,
@@ -32,7 +33,7 @@ async function loadNotifications(): Promise<NotificationsModule | null> {
     const mod = require('expo-notifications') as NotificationsModule;
     // Foreground pushes show as a banner.
     mod.setNotificationHandler({
-      handleNotification: async () => ({ shouldShowAlert: true, shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) as any,
+      handleNotification: async () => ({ shouldShowAlert: true, shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) as any,
     });
     cached = mod;
   } catch {
@@ -52,6 +53,16 @@ async function ensureAndroidChannel(Notifications: NotificationsModule): Promise
     description: ORDER_UPDATES_CHANNEL.description,
     importance: Notifications.AndroidImportance.HIGH,
     lightColor: ORDER_UPDATES_CHANNEL.lightColor,
+  });
+  await Notifications.setNotificationChannelAsync(NEW_ORDER_CHANNEL.id, {
+    name: NEW_ORDER_CHANNEL.name,
+    description: NEW_ORDER_CHANNEL.description,
+    importance: Notifications.AndroidImportance.MAX,
+    sound: 'default',
+    enableVibrate: true,
+    vibrationPattern: [...NEW_ORDER_CHANNEL.vibrationPattern],
+    lightColor: NEW_ORDER_CHANNEL.lightColor,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   });
 }
 

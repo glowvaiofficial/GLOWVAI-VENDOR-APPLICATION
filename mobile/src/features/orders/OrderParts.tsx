@@ -13,6 +13,7 @@ import { FontFamily } from '../../theme/typography';
 import type { Order } from '../../store/useVendorStore';
 import { friendlyError } from '../../services/vendorApi/http';
 import { portalApi } from '../../services/vendorApi/portal';
+import { ordersApi, type RiderEta } from '../../services/vendorApi/orders';
 import { Button, Card } from '../../ui';
 import { Banner, KeyValueRow, StateChip, Thumb, orderText } from '../../ui/orderKit';
 import { dispatchView, formatRupees, orderStateStyle, orderStateKey } from './stateStyle';
@@ -142,6 +143,23 @@ export function PickupCodeCard({ order }: { order: Order }) {
   );
 }
 
+/** "About 6 min away (1.8 km)": how far the delivery partner is from this store. Quiet when unknown. Refreshes every 30 seconds. */
+function RiderEtaLine({ orderId }: { orderId: string }) {
+  const [eta, setEta] = useState<RiderEta | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    const run = () => ordersApi.riderEta(orderId).then(e => live && setEta(e)).catch(() => undefined);
+    void run();
+    const t = setInterval(run, 30_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [orderId]);
+  if (!eta) return null;
+  return <Text style={p.dispatchDetail}>{`Delivery partner is about ${eta.minutes} min away (${eta.km} km)`}</Text>;
+}
+
 export function DispatchCard({ order }: { order: Order }) {
   const v = dispatchView(order);
   return (
@@ -152,6 +170,7 @@ export function DispatchCard({ order }: { order: Order }) {
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[p.dispatchTitle, { color: Colors.textPrimary }]}>{v.title}</Text>
         <Text style={p.dispatchDetail}>{v.detail}</Text>
+        {order.rider?.firstName ? <RiderEtaLine orderId={order.orderId} /> : null}
       </View>
     </View>
   );

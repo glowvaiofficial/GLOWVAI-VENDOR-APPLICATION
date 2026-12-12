@@ -104,7 +104,19 @@ export interface MissingStock {
 const path = (orderId: string, action: string) =>
   `/api/vendor/orders/${encodeURIComponent(orderId)}/${action}`;
 
+export interface RiderEta {
+  minutes: number;
+  km: number;
+}
+
 export const ordersApi = {
+  /** Road minutes and km from the assigned delivery partner to this store (null when there is nothing to say). No position or name. */
+  riderEta: async (orderId: string): Promise<RiderEta | null> => {
+    const res = await vendorFetch<{ ok: true; eta?: { minutes?: unknown; km?: unknown } | null }>(path(orderId, 'rider-eta'));
+    const m = Number(res.eta?.minutes);
+    const k = Number(res.eta?.km);
+    return res.eta && Number.isFinite(m) && Number.isFinite(k) ? { minutes: Math.max(1, Math.round(m)), km: Math.max(0, k) } : null;
+  },
   /** First load without `since` (or 0); later polls pass `since = serverTime - 5000`. */
   list: (since?: number) =>
     vendorFetch<{ ok: true } & OrdersPage>(

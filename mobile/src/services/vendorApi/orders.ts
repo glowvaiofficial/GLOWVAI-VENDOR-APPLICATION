@@ -61,6 +61,14 @@ export interface VendorOrder {
   timeline?: TimelineEvent[];
 }
 
+/** A waiting order in the store's area that the store cannot fill from its own stock. No customer details, ever. */
+export interface UnfillableOrder {
+  orderId: string;
+  reference: string;
+  placedAt: number;
+  missing: { title: string; need: number; have: number }[];
+}
+
 export interface OrdersPage {
   serverTime: number;
   offers: VendorOrder[];
@@ -68,6 +76,8 @@ export interface OrdersPage {
   removed: string[];
   /** True on a first load: the client replaces its lists instead of merging. */
   full: boolean;
+  /** Waiting orders this store cannot fill (a current snapshot, newest first, at most 5). */
+  unfillable?: unknown;
 }
 
 export type DeclineReason = 'OUT_OF_STOCK' | 'STORE_BUSY' | 'CLOSING_SOON' | 'ITEM_DAMAGED' | 'OTHER';

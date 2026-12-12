@@ -17,6 +17,7 @@ import type { Order } from '../../src/store/useVendorStore';
 import ScreenShell from '../../src/components/ScreenShell';
 import { SyncNotice, refreshOrdersNow, useOrdersDemand, useOrdersSync } from '../../src/features/orders';
 import OrderCard from '../../src/features/orders/OrderCard';
+import UnfillableNotice from '../../src/features/orders/UnfillableNotice';
 import { ORDER_TAB_LIST, tabCounts, tabOf, type OrderTab } from '../../src/features/orders/stateStyle';
 import { SkeletonCards } from '../../src/ui';
 import { StateView } from '../../src/ui/orderKit';
@@ -171,6 +172,7 @@ export default function OrdersScreen() {
         </View>
       ) : null}
       <SyncNotice />
+      {active === 'offers' ? <UnfillableNotice /> : null}
     </View>
   );
 

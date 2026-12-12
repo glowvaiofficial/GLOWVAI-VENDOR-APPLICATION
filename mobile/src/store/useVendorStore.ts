@@ -12,7 +12,7 @@
  */
 import { create } from 'zustand';
 import { inventoryKey, type CatalogVariant, type InventoryRecord } from '../services/vendorApi/inventory';
-import type { SubstitutionPreference, TimelineEvent, TimelineStage } from '../services/vendorApi/orders';
+import type { SubstitutionPreference, TimelineEvent, TimelineStage, UnfillableOrder } from '../services/vendorApi/orders';
 
 // ── Orders ───────────────────────────────────────────────────────────────────
 
@@ -72,6 +72,9 @@ interface VendorStore {
   upsertOrder: (order: Order) => void;
   removeOrders: (orderIds: string[]) => void;
   dismissOffer: (orderId: string) => void;
+  /** Waiting orders in the store's area that it cannot fill from its own stock (a snapshot from the last poll). */
+  unfillable: UnfillableOrder[];
+  setUnfillable: (list: UnfillableOrder[]) => void;
   /** Drops open offers (the store went offline, so it is no longer offered anything). */
   clearOffers: () => void;
   setOrdersSync: (patch: Partial<OrdersSyncStatus>) => void;
@@ -114,6 +117,8 @@ const useVendorStore = create<VendorStore>((set) => ({
   orders: [],
   ordersSync: initialSync,
   dismissedOffers: {},
+  unfillable: [],
+  setUnfillable: (list) => set({ unfillable: list }),
 
   applyOrdersPage: (page) =>
     set((s) => {
@@ -178,6 +183,7 @@ const useVendorStore = create<VendorStore>((set) => ({
       orders: [],
       ordersSync: initialSync,
       dismissedOffers: {},
+      unfillable: [],
       inventory: {},
       variantCatalogue: {},
       inventoryStatus: initialInventory,

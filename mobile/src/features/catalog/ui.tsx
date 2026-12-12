@@ -39,7 +39,16 @@ export const cardStyle: ViewStyle = {
 // ── Product photo ────────────────────────────────────────────────────────────
 export function ProductThumb({ uri, brand, size = 56, label }: { uri?: string | null; brand?: string; size?: number; label: string }) {
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [uri]);
+  // Product photos come from other websites and can be large or slow. One quiet retry before falling back to the letter.
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setFailed(false);
+    setAttempt(0);
+  }, [uri]);
+  const onError = () => {
+    if (attempt === 0) setTimeout(() => setAttempt(1), 1500);
+    else setFailed(true);
+  };
   const initial = (brand || label || '?').trim().charAt(0).toUpperCase();
   return (
     <View
@@ -49,7 +58,8 @@ export function ProductThumb({ uri, brand, size = 56, label }: { uri?: string | 
       style={[ui.thumb, { width: size, height: size, borderRadius: Math.round(size / 5) }]}
     >
       {uri && !failed ? (
-        <Image source={{ uri }} style={ui.thumbImg} resizeMode="contain" onError={() => setFailed(true)} />
+        // resizeMethod="resize" makes Android decode the photo at thumbnail size instead of full size (much lighter on memory).
+        <Image key={attempt} source={{ uri }} style={ui.thumbImg} resizeMode="contain" resizeMethod="resize" fadeDuration={0} onError={onError} />
       ) : (
         <Text style={[ui.thumbInitial, { fontSize: Math.round(size / 2.6) }]}>{initial}</Text>
       )}

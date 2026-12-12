@@ -67,7 +67,7 @@ async function idToken(forceRefresh = false): Promise<string | null> {
   }
 }
 
-const TIMEOUT_MS = 12_000;
+import { attemptTimeout, needsWarm, TIMEOUT_MS } from './timeouts';
 const MAX_RETRIES = 2;
 const BACKOFF_BASE_MS = 600;
 const RETRY_AFTER_CAP_MS = 8_000;
@@ -86,9 +86,26 @@ function retryAfterMs(res: Response): number | null {
   return Number.isFinite(ms) && ms > 0 ? Math.min(ms, RETRY_AFTER_CAP_MS) : null;
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+let lastOkAt = 0;
+
+/** After a quiet spell, one quick call to the API host so a dead connection is dropped now, not after a full timeout. Never throws. */
+async function warm(): Promise<void> {
+  if (!needsWarm(lastOkAt, Date.now())) return;
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT_MS) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 3_000) : null;
+  try {
+    await fetch(`${baseUrl()}/api/health`, { method: 'GET', signal: ctrl?.signal, headers: { Accept: 'application/json' } });
+    lastOkAt = Date.now();
+  } catch {
+    // The real call below tries again on a fresh connection.
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number = TIMEOUT_MS): Promise<Response> {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
   try {
     return await fetch(url, { ...init, signal: ctrl?.signal });
   } finally {
@@ -114,6 +131,7 @@ async function request(path: string, init: VendorFetchInit, token: string): Prom
   // app was in the background): the request never reached GlowVai, so repeating it cannot do anything twice.
   const attempts = canRetry ? MAX_RETRIES + 1 : 2;
   let lastErr: unknown = null;
+  if (method !== 'GET') await warm();
   for (let i = 0; i < attempts; i++) {
     try {
       const res = await fetchWithTimeout(`${baseUrl()}${path}`, {
@@ -124,7 +142,8 @@ async function request(path: string, init: VendorFetchInit, token: string): Prom
           ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-      });
+      }, attemptTimeout(canRetry, i));
+      lastOkAt = Date.now();
       if (canRetry && i < attempts - 1 && (res.status === 429 || res.status >= 500)) {
         await sleep(retryAfterMs(res) ?? backoff(i));
         continue;

@@ -159,6 +159,9 @@ export const inventoryApi = {
       const res = await vendorFetch<{ ok: true; items?: unknown[] }>('/api/vendor/inventory', {
         method: 'PUT',
         body: { items: chunk },
+        // Saving a stock number sets it to that value, so a repeat leaves the same result: safe to try again on a dropped
+        // connection or a slow answer instead of showing "Can't reach GlowVai".
+        retry: true,
       });
       // The server answered ok; if it did not echo the items, what was sent is what it saved.
       const echoed = Array.isArray(res.items)

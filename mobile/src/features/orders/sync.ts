@@ -16,6 +16,7 @@
  *
  * File: mobile/src/features/orders/sync.ts
  */
+import { parseUnfillable } from './unfillableRules';
 import { useCallback } from 'react';
 import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -109,6 +110,7 @@ function poll(): Promise<void> {
       const removed = Array.isArray(res.removed) ? res.removed.filter(id => typeof id === 'string') : [];
       const full = res.full === true || !since;
       useVendorStore.getState().applyOrdersPage({ offers, orders, removed, full });
+      useVendorStore.getState().setUnfillable(parseUnfillable(res.unfillable));
       const serverTime = Number(res.serverTime);
       const truncated = !full && offers.length + orders.length + removed.length >= SINCE_PAGE_LIMIT;
       // A full page of changes may hide more: load everything again next time.

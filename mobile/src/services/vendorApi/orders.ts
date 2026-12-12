@@ -123,7 +123,8 @@ export const ordersApi = {
       since && since > 0 ? `/api/vendor/orders?since=${Math.floor(since)}` : '/api/vendor/orders',
     ),
   accept: (orderId: string) =>
-    vendorFetch<{ ok: true; order?: VendorOrder }>(path(orderId, 'accept'), { method: 'POST', body: {} }),
+    // Accept is safe to repeat: the second one finds the order already this store's and answers the same.
+    vendorFetch<{ ok: true; order?: VendorOrder }>(path(orderId, 'accept'), { method: 'POST', body: {}, retry: true }),
   decline: (orderId: string, reason: DeclineReason, note?: string) =>
     vendorFetch<{ ok: true }>(path(orderId, 'decline'), {
       method: 'POST',

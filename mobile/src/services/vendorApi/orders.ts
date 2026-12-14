@@ -7,6 +7,7 @@
  * address, location or payment detail.
  */
 import { vendorFetch } from './http';
+import { readApproachLine, type ApproachLine } from '../../features/orders/approachLine';
 
 export interface VendorOrderItem {
   productId: string;
@@ -107,15 +108,17 @@ const path = (orderId: string, action: string) =>
 export interface RiderEta {
   minutes: number;
   km: number;
+  /** The approach road and the partner's rounded position, when the server sent them. */
+  line: ApproachLine | null;
 }
 
 export const ordersApi = {
   /** Road minutes and km from the assigned delivery partner to this store (null when there is nothing to say). No position or name. */
   riderEta: async (orderId: string): Promise<RiderEta | null> => {
-    const res = await vendorFetch<{ ok: true; eta?: { minutes?: unknown; km?: unknown } | null }>(path(orderId, 'rider-eta'));
+    const res = await vendorFetch<{ ok: true; eta?: { minutes?: unknown; km?: unknown } | null; line?: unknown }>(path(orderId, 'rider-eta'));
     const m = Number(res.eta?.minutes);
     const k = Number(res.eta?.km);
-    return res.eta && Number.isFinite(m) && Number.isFinite(k) ? { minutes: Math.max(1, Math.round(m)), km: Math.max(0, k) } : null;
+    return res.eta && Number.isFinite(m) && Number.isFinite(k) ? { minutes: Math.max(1, Math.round(m)), km: Math.max(0, k), line: readApproachLine(res.line) } : null;
   },
   /** First load without `since` (or 0); later polls pass `since = serverTime - 5000`. */
   list: (since?: number) =>

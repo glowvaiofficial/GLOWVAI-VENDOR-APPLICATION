@@ -5,6 +5,7 @@
  * File: mobile/src/features/orders/OrderParts.tsx
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ApproachMap } from '../../components/ApproachMap';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -157,7 +158,12 @@ function RiderEtaLine({ orderId }: { orderId: string }) {
     };
   }, [orderId]);
   if (!eta) return null;
-  return <Text style={p.dispatchDetail}>{`Delivery partner is about ${eta.minutes} min away (${eta.km} km)`}</Text>;
+  return (
+    <>
+      <Text style={p.dispatchDetail}>{`Delivery partner is about ${eta.minutes} min away (${eta.km} km)`}</Text>
+      {eta.line ? <ApproachMap line={eta.line} /> : null}
+    </>
+  );
 }
 
 export function DispatchCard({ order }: { order: Order }) {

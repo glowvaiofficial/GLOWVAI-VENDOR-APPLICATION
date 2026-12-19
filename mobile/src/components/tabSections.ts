@@ -26,6 +26,7 @@ export const SECTION_OF: Record<string, MobileTab> = {
   'payout-detail': 'profile',
   'bank-edit': 'earnings',
   'tax-documents': 'profile',
+  ledger: 'earnings',
   profile: 'profile',
   security: 'profile',
   team: 'profile',

@@ -155,7 +155,7 @@ export default function ProfileScreen() {
             <Card padded={false}>
               <LinkRow label="Bank account" icon="card-outline" detail={bankSummary(app) || 'No account on file'} onPress={() => router.push('/(vendor)/bank-edit')} />
               <LinkRow label="Settlements" icon="swap-horizontal-outline" onPress={() => router.push('/(vendor)/payout-detail')} />
-              <LinkRow label="Tax documents" icon="document-text-outline" onPress={() => router.push('/(vendor)/tax-documents')} last />
+              <LinkRow label="Monthly statement" icon="document-text-outline" onPress={() => router.push('/(vendor)/tax-documents')} last />
             </Card>
           </>
         ) : null}

@@ -1,6 +1,6 @@
 /**
- * Earnings (PRD screen 21). GlowVai has no payout provider or commission rate for stores yet, so
- * the app shows no earnings, percentages, fees or payouts. It shows the real gross value of the
+ * Earnings (PRD screen 21). Order value is shown as gross item value, never as earnings. Payouts, the ledger and the
+ * monthly statement open from the Payouts card below. Order value is the real gross value of the
  * items in this store's accepted, packed and delivered orders (from GET /api/vendor/analytics),
  * labelled "Order value — not your earnings".
  * File: mobile/app/(vendor)/earnings.tsx
@@ -68,12 +68,6 @@ export default function EarningsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
       >
         <View style={page.body}>
-          <StateCard
-            icon="wallet-outline"
-            title="Settlements will appear here once GlowVai sets up payouts"
-            body="No payout has been made through the app yet, so there is no amount to show as your earnings."
-          />
-
           <SectionLabel>Order value (last 30 days)</SectionLabel>
           {error && !data && unavailable ? (
             <StateCard icon="time-outline" title={error} body="Order value is not live yet. No amount is shown." />
@@ -124,8 +118,9 @@ export default function EarningsScreen() {
           <SectionLabel>Payouts</SectionLabel>
           <Card padded={false}>
             <LinkRow icon="swap-horizontal-outline" label="Settlements" detail="Bank transfers from GlowVai" onPress={() => router.push('/(vendor)/payout-detail')} />
+            <LinkRow icon="list-outline" label="Ledger" detail="Sales, returns and payouts with a running balance" onPress={() => router.push('/(vendor)/ledger')} />
             <LinkRow icon="card-outline" label="Bank account" detail="Where your payouts are sent" onPress={() => router.push('/(vendor)/bank-edit')} />
-            <LinkRow icon="document-text-outline" label="Tax documents" detail="Statements from GlowVai" onPress={() => router.push('/(vendor)/tax-documents')} last />
+            <LinkRow icon="document-text-outline" label="Monthly statement" detail="Sales, returns and payouts by month" onPress={() => router.push('/(vendor)/tax-documents')} last />
           </Card>
 
           <Note>For a payment question, contact GlowVai support.</Note>
